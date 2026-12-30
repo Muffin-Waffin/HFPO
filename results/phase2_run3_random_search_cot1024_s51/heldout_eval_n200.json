@@ -1,0 +1,48 @@
+{
+  "experiment": "phase2_run3_random_search_cot1024_s51_heldout_n200",
+  "prompt": "Use self-consistency as a guiding principle when answering medical questions. Explore multiple reasoning strategies and select the answer that holds true across all logical interpretations. Focus on clinical reasoning and evidence-based decision-making.",
+  "batch_size": 8,
+  "datasets": {
+    "medqa": {
+      "n": 200,
+      "accuracy": 0.615,
+      "se": 0.0344,
+      "ci95": 0.0674,
+      "macro_f1": 0.6411,
+      "split": "test",
+      "unparsed": 20,
+      "finished_n": 180,
+      "finished_acc": 0.6833,
+      "elapsed_s": 1136.3
+    },
+    "pubmedqa": {
+      "n": 200,
+      "accuracy": 0.71,
+      "se": 0.0321,
+      "ci95": 0.0629,
+      "macro_f1": 0.6258,
+      "split": "train_tail_disjoint",
+      "unparsed": 0,
+      "finished_n": 200,
+      "finished_acc": 0.71,
+      "elapsed_s": 794.9
+    },
+    "medmcqa": {
+      "n": 200,
+      "accuracy": 0.515,
+      "se": 0.0353,
+      "ci95": 0.0693,
+      "macro_f1": 0.5158,
+      "split": "validation",
+      "unparsed": 6,
+      "finished_n": 194,
+      "finished_acc": 0.5309,
+      "elapsed_s": 775.7
+    }
+  },
+  "macro_avg": {
+    "accuracy": 0.6133,
+    "macro_f1": 0.5942,
+    "total_elapsed_s": 2707.1
+  }
+}

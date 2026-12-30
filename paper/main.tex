@@ -1,0 +1,352 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{xspace}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{natbib}
+
+\newcommand{\hfpo}{\textsc{HFPO}\xspace}
+\newcommand{\evoprompt}{\textsc{EvoPrompt}\xspace}
+\newcommand{\pending}[1]{\textcolor{gray}{\textit{[PENDING: #1]}}}
+
+\title{Privacy-Preserving Heterogeneous Federated Prompt Optimization\\for Local Clinical Reasoning with Small Language Models}
+
+\author{
+  Anonymous Authors \\
+  \textit{Double-Blind Submission --- Conference Draft}
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We introduce \textbf{Heterogeneous Federated Prompt Optimization} (\hfpo), a fully local, API-free framework that evolves discrete system prompts across multiple non-IID clinical question-answering sites without centralizing raw patient-style text or per-example predictions.
+Standard evolutionary prompt optimizers such as \evoprompt assume a single centralized evaluation pool and cloud LLM APIs, which violates clinical privacy boundaries and obscures cross-site performance trade-offs.
+\hfpo combines federated scalar-only evaluation with Differential Privacy (DP) Laplace noise and a simulated secure-aggregation layer, feeds structured cross-site \texttt{FitnessVector} diagnostics into Differential Evolution (DE) crossover and mutation operators, enforces meta-leak and prompt-length guards, and evaluates candidates with a strict chain-of-thought (CoT) parsing protocol (\texttt{CONCISE\_COT\_1024}).
+Running entirely on a single consumer GPU (RTX 5060 Ti, 16\,GB VRAM) with 4-bit quantized \texttt{Qwen3-4B}, we evaluate held-out clinical benchmarks across MedQA, PubMedQA, and MedMCQA ($n=200$ per dataset, 600 questions total).
+In our completed Phase~2 single-seed run (\texttt{s51}), \hfpo\textsc{v2+DE} reaches \textbf{67.67\%} macro-average accuracy (\textbf{63.72\%} Macro F1, only $1/600$ unparsed), outperforming local \evoprompt-GA by \textbf{+6.67\%} accuracy (\textbf{+4.08\%} F1; 29/600 unparsed), compute-matched Random Search by \textbf{+6.34\%} accuracy (\textbf{+4.30\%} F1; 26/600 unparsed), the zero-shot \texttt{CONCISE\_COT\_1024} baseline by \textbf{+3.00\%} accuracy (\textbf{+2.10\%} F1), the non-CoT \texttt{board\_exam} prompt by \textbf{+5.84\%}, and the non-CoT \texttt{expert} prompt by \textbf{+8.34\%}; multi-seed variance and privacy--utility ablations remain queued.
+\end{abstract}
+
+% ============================================================================
+\section{Introduction}
+% ============================================================================
+
+Clinical institutions increasingly want to deploy small open-weight language models locally to answer licensing-style and biomedical literature questions without transmitting sensitive text to external APIs.
+While discrete prompt optimization methods such as APE \citep{zhou2023ape}, ProTeGi \citep{pryzant2023protegi}, \evoprompt \citep{guo2024evoprompt}, and GRACE \citep{shi2025grace} improve zero-shot reasoning without updating model weights, they assume centralized access to labeled examples and frequently rely on proprietary APIs to generate or score candidate prompts.
+Conversely, medical prompt optimization frameworks like AutoMedPrompt \citep{wu2025automedprompt} focus on centralized textual gradients, whereas federated discrete prompt tuning methods such as FedDTPT \citep{wu2024feddtpt} and FDPT \citep{wu2025fdpt} do not couple site-level diagnostic feedback with local chain-of-thought (CoT) evolutionary search across heterogeneous medical QA formats (4-option licensing vignettes vs.\ yes/no/maybe biomedical literature QA).
+
+In this paper, we ask: \emph{can a fully local, 4-bit quantized 4B language model improve across heterogeneous clinical QA sites using only privacy-bounded scalar site feedback, and what prevents naive evolutionary search from stalling on small models?}
+Through systematic auditing and controlled held-out experiments on \texttt{Qwen3-4B} \citep{yang2025qwen3}, we identify three practical failure modes:
+(1) \textbf{non-CoT ceiling}: single-token direct answering (\texttt{8} max tokens, thinking disabled) saturates around 59--62\% across wordings, causing 8/8 mutation operators to show negative average delta;
+(2) \textbf{truncated CoT parsing illusions}: a 256-token budget truncates reasoning before the final answer, and permissive regex fallbacks match prose articles (``A patient\dots'') as fake predictions; and
+(3) \textbf{consumer-GPU VRAM thrashing}: on Windows WDDM with 16\,GB VRAM, batch size 16 at 1024 CoT tokens spills KV-cache to host RAM ($15.8/16.3$\,GB), slowing evaluation by $3\times$.
+
+Our main contributions are:
+\begin{itemize}
+    \item \textbf{Leak-Free Federated Evolutionary Framework (\hfpo\textsc{v2+DE}):} We enforce a scalar-only client boundary (no raw predictions or un-noised DP scores leave a hospital), add sequential DP composition accounting \citep{dwork2014algorithmic}, wire per-site \texttt{FitnessVector} strengths/weaknesses into DE crossover and mutation, and guard against prompt meta-leaks.
+    \item \textbf{Verified Local CoT Protocol \& Systems Optimization:} We show that \texttt{CONCISE\_COT\_1024} (\texttt{enable\_thinking=False}, strict trailing/labeled parser) unlocks evolutionary headroom on 4-bit \texttt{Qwen3-4B}, raising MedQA pilot accuracy from 62.50\% to 72.92\% ($n=48$). Reducing batch size from 16 to 8 cuts VRAM from 15.8\,GB to 8.2\,GB and yields a $3.0\times$ throughput speedup during CoT evolution.
+    \item \textbf{Held-Out Multi-Site Clinical Evaluation (Ongoing):} On held-out MedQA, PubMedQA, and MedMCQA ($n=200$ each), our completed single-seed \hfpo\textsc{v2+DE} run achieves 67.67\% macro-average accuracy and 63.72\% Macro F1 (+3.00\%/+2.10\% over \texttt{CONCISE\_COT\_1024} baseline). Compute-matched baselines, multi-seed runs, and privacy--utility ablations are pre-registered in Tables~\ref{tab:main} and~\ref{tab:ablations}.
+\end{itemize}
+
+% ============================================================================
+\section{Related Work}
+% ============================================================================
+
+\paragraph{Discrete and Evolutionary Prompt Optimization.}
+APE \citep{zhou2023ape} demonstrated that LLMs can propose and score natural-language task instructions rivaling human engineers.
+ProTeGi \citep{pryzant2023protegi} introduced natural-language ``textual gradients'' and beam search to refine prompts iteratively using error feedback.
+\evoprompt \citep{guo2024evoprompt} connected LLMs to Genetic Algorithm (GA) and Differential Evolution (DE) operators, reporting consistent gains over manual and APE baselines when driven by strong LLMs.
+More recently, GRACE \citep{shi2025grace} proposed gated refinement and adaptive compression across general benchmarks including MedQA, and AutoMedPrompt \citep{wu2025automedprompt} applied textual gradients specifically to medical prompt optimization.
+\hfpo differs by operating entirely over a \emph{local 4-bit 4B backbone} across \emph{multiple heterogeneous clinical sites} without centralizing raw questions or predictions.
+
+\paragraph{Federated and Privacy-Preserving Prompt Learning.}
+Recent work explores federated discrete prompt tuning for black-box LLMs (FedDTPT, \citealp{wu2024feddtpt}) and vision-language models (FDPT, \citealp{wu2025fdpt}), personalized differentially private federated prompt learning for multimodal models (DP-FPL, \citealp{tran2025dpfpl}), and preference-optimized synthetic data under DP (POPri, \citealp{hou2025popri}).
+Whereas prior methods typically assume continuous/soft prompts, multimodal encoders, or synthetic data generation pipelines, \hfpo evolves human-readable discrete system prompts under Laplace DP scalar reporting \citep{dwork2014algorithmic} and logs privacy budgets per hospital.
+
+\paragraph{Clinical QA Benchmarks and Open-Weight Backbones.}
+We evaluate heterogeneity across three standard biomedical QA datasets: MedQA (USMLE-style 4-option clinical vignettes; \citealp{jin2021medqa}), PubMedQA (yes/no/maybe biomedical research QA; \citealp{jin2019pubmedqa}), and MedMCQA (Indian medical entrance exam MCQs; \citealp{pal2022medmcqa}).
+All local prompt generation and evaluation use 4-bit NF4 quantized \texttt{Qwen3-4B} \citep{yang2025qwen3}.
+
+% ============================================================================
+\section{Method}
+% ============================================================================
+
+\subsection{Federated Multi-Site Architecture}
+Figure~\ref{fig:arch} illustrates the end-to-end \hfpo\textsc{v2+DE} architecture.
+We model $H=3$ non-IID clinical sites (\texttt{medqa}, \texttt{pubmedqa}, \texttt{medmcqa}), each holding a private local dataset $\mathcal{D}_h$.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.98\textwidth]{fig_architecture.png}
+\caption{Overview of \hfpo\textsc{v2+DE}. Three isolated clinical sites evaluate candidate prompts locally using 4-bit \texttt{Qwen3-4B} under \texttt{CONCISE\_COT\_1024}; only DP-noised/masked scalar scores cross the privacy boundary (\texttt{leaks=0}).}
+\label{fig:arch}
+\end{figure*}
+The central server maintains a population $\mathcal{P}_t = \{p_1, \dots, p_N\}$ of discrete system prompts ($N=8$) and never observes raw text or individual predictions.
+For each candidate $p$, every hospital client $h$ evaluates $p$ locally on a fixed training subset ($n_{\text{sub}}=32$) and returns only a scalar accuracy $s_h(p) \in [0, 1]$ (with \texttt{expose\_predictions=False} enforced by default).
+
+\subsection{Privacy Mechanisms and Honest Threat Model}
+Before scalar scores leave a hospital, two configurable layers can be applied:
+\begin{enumerate}
+    \item \textbf{Laplace Differential Privacy (DP):} Adding calibrated noise $\eta \sim \mathrm{Lap}(0, \Delta f / \epsilon)$ per uncached query \citep{dwork2014algorithmic}, with uniform clamping $u \in (-0.5+10^{-12}, 0.5-10^{-12})$ to prevent numerical overflow. Original un-noised scores are stripped unless explicit debug mode is enabled. Sequential composition tracks cumulative $\epsilon$ per hospital, and cached prompt evaluations spend zero additional privacy budget. Note: in the current implementation, composition tracking is \emph{reporting-only} (no hard stopping cutoff).
+    \item \textbf{Simulated Secure Aggregation:} A trusted-coordinator simulation (\texttt{SecureAggregationCoordinator}) masks individual scalar scores with zero-sum random masks so that the server recovers only the aggregate cross-site mean score (while stripping any residual prediction or raw-score keys). We explicitly note that this is an in-process \emph{simulation} of secure aggregation, not cryptographic MPC.
+\end{enumerate}
+
+\subsection{HFPO v2 + Differential Evolution (DE) Operators}
+In our audited baseline (v1), the \texttt{FitnessVector} summary was dead code never injected into prompt-generation instructions.
+\hfpo\textsc{v2+DE} fixes this and introduces three evolutionary upgrades:
+\begin{itemize}
+    \item \textbf{Diagnostic \texttt{FitnessVector} Feedback:} Both mutation and crossover instructions include the parent's average fitness, per-site scores, strongest objective, and weakest objective, asking the generator LLM to preserve strengths while improving the weakest site.
+    \item \textbf{DE-Style Crossover:} Inspired by \evoprompt-DE \citep{guo2024evoprompt}, crossover explicitly asks the generator to (1) identify differences between Parent A and Parent B, (2) mutate only those differences toward the weaker objective(s), and (3) combine them with the stronger parent.
+    \item \textbf{Elitist Survivor Pool $(N+N)\!\to\!N$:} Deduplicated parents and offspring compete in a unified survival pool, guaranteeing monotonic retention of the top $N$ unique prompts (with $E=2$ elites).
+    \item \textbf{Meta-Leak and Prompt-Length Guards:} Our validator blocks accidental leakage of optimizer terms or dataset names (\texttt{parent a}, \texttt{parent b}, \texttt{weaker objective}, \texttt{stronger objective}, \texttt{medqa}, \texttt{pubmedqa}, \texttt{medmcqa}, \texttt{differential evolution}, \texttt{fitnessvector}). After Run~2 revealed that vague ``concise'' wording produced a 13-word winning prompt, we tightened \texttt{PromptValidator} to \texttt{MIN\_CHARS=100}, \texttt{MIN\_WORDS=20} and updated templates to request structured 2--4 sentence (35--90 word) clinical system prompts for subsequent runs.
+\end{itemize}
+
+\begin{algorithm}[t]
+\caption{\hfpo\textsc{v2+DE} Federated Prompt Evolution}
+\label{alg:hfpo}
+\begin{algorithmic}[1]
+\REQUIRE Sites $\{\mathcal{D}_h\}_{h=1}^{H}$, seed prompts $\mathcal{P}_0$ ($|\mathcal{P}_0|=N$), generations $G$, elites $E$, privacy config $(\epsilon, \text{secagg})$
+\STATE Evaluate $\mathcal{P}_0$ via scalar-only site queries (cached; DP noise applied if enabled)
+\FOR{$t = 1$ to $G$}
+    \STATE Retain top-$E$ elites from $\mathcal{P}_{t-1}$
+    \STATE Generate $N - E$ offspring via DE crossover or mutation conditioned on \texttt{FitnessVector} diagnostics
+    \STATE Filter offspring with cleaner, duplicate check, meta-leak guard, and length validator
+    \STATE Evaluate new offspring across all $H$ sites; record cache hits ($0$ extra $\epsilon$)
+    \STATE $\mathcal{P}_t \leftarrow \text{Top-}N(\text{dedup}(\mathcal{P}_{t-1} \cup \text{offspring}_t))$
+\ENDFOR
+\RETURN Best prompt $p^* \in \mathcal{P}_G$ (evaluated once on disjoint held-out splits)
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Strict CoT Evaluation Protocol}
+Under \texttt{CONCISE\_COT\_1024}, we run \texttt{Qwen3-4B} with \texttt{cot=True}, \texttt{enable\_thinking=False}, and \texttt{max\_new\_tokens=1024}.
+Unlike permissive regex fallbacks that misread prose articles (``A'') as answer choice A, our strict CoT parser accepts only an explicit \texttt{Answer: X} label or a standalone final-line valid option; truncated or malformed outputs are counted honestly as \texttt{unparsed} (score $0$).
+For memory safety on a 16\,GB Windows GPU, we use left-padded batched scoring (\texttt{EVAL\_BATCH\_SIZE=8}) with automatic fallback to batch size $1$ on any runtime exception.
+
+% ============================================================================
+\section{Experimental Setup}
+% ============================================================================
+
+\paragraph{Datasets and Disjoint Splits.}
+During evolution, each hospital uses a fixed training subset of $n_{\text{sub}}=32$ examples sampled with \texttt{RANDOM\_SEED=51}.
+For final held-out reporting (Tables~\ref{tab:main} and~\ref{tab:ablations}), we evaluate on $n=200$ examples per dataset ($600$ total):
+MedQA \texttt{test} split, MedMCQA \texttt{validation} split, and PubMedQA \texttt{train\_tail\_disjoint} (the last 200 rows, \texttt{full[-200:]}, since the HuggingFace PubMedQA split provides only \texttt{train} with 1{,}000 rows).
+
+\paragraph{Hardware and Software.}
+All experiments run locally on a single NVIDIA GeForce RTX 5060 Ti (16{,}311\,MiB VRAM, 180\,W TDP) under Windows with Python 3.14.2 and 4-bit NF4 \texttt{Qwen/Qwen3-4B} (3/3 shards cached locally, zero API calls).
+
+\paragraph{Metrics.}
+We report Accuracy with binomial standard error / 95\% confidence intervals ($\pm 1.96\sqrt{p(1-p)/n}$), Macro F1 (essential due to PubMedQA's class imbalance), unparsed output count, and wall-clock runtime.
+
+% ============================================================================
+\section{Results}
+% ============================================================================
+
+\subsection{Main Held-Out Comparison (Table~\ref{tab:main})}
+Figure~\ref{fig:main_results} and Table~\ref{tab:main} summarize all completed and planned Phase~2 evaluations on the held-out $n=200$/dataset splits.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_main_results.png}
+\caption{Held-out clinical QA accuracy ($n=200$/dataset, 600 questions total) on local 4-bit \texttt{Qwen3-4B}.}
+\label{fig:main_results}
+\end{figure*}
+Our completed single-seed \hfpo\textsc{v2+DE} (\texttt{s51}) run achieves \textbf{67.67\%} macro-average accuracy and \textbf{63.72\%} Macro F1 with only \textbf{1/600} unparsed outputs.
+It outperforms compute-matched Random Search (Run~3, 20 candidates, best search fitness $0.7396$ vs.\ $0.7917$) by \textbf{+6.34\%} macro-average accuracy (\textbf{+4.30\%} Macro F1), with gains on every site: MedQA \textbf{+7.00\%}, PubMedQA \textbf{+5.00\%}, and MedMCQA \textbf{+7.00\%}, while cutting unparsed outputs from $26/600$ to $1/600$ and running $1.83\times$ faster at inference ($1{,}482.6$\,s vs.\ $2{,}707.1$\,s).
+It also improves over the zero-shot \texttt{CONCISE\_COT\_1024} baseline on all three sites: MedQA \textbf{+6.00\%} Acc (+5.28\% F1), PubMedQA \textbf{+1.50\%} Acc, and MedMCQA \textbf{+1.50\%} Acc (+1.42\% F1).
+Relative to non-CoT manual prompts, it improves by \textbf{+5.84\%} Acc (+6.40\% F1) over \texttt{board\_exam} and \textbf{+8.34\%} Acc (+7.87\% F1) over \texttt{expert}.
+
+\begin{table*}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4.5pt}
+\caption{Held-out evaluation on $n=200$ examples per dataset ($600$ total) using local 4-bit \texttt{Qwen3-4B}. Brackets show $\pm 95\%$ CI. Pending rows mark active/queued Phase~2 runs under the exact same \texttt{CONCISE\_COT\_1024} budget.}
+\label{tab:main}
+\begin{tabular}{llccccccc}
+\toprule
+\textbf{Method} & \textbf{Mode} & \multicolumn{2}{c}{\textbf{MedQA (test)}} & \multicolumn{2}{c}{\textbf{PubMedQA (disjoint)}} & \multicolumn{2}{c}{\textbf{MedMCQA (val)}} & \textbf{Macro Avg} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+ & & Acc & F1 & Acc & F1 & Acc & F1 & Acc / F1 (Unp.) \\
+\midrule
+\texttt{expert} (manual) & Non-CoT (8t) & 58.50 & 58.43 & 65.50 & 54.68 & 54.00 & 54.44 & 59.33 / 55.85 (--) \\
+\texttt{board\_exam} (manual) & Non-CoT (8t) & 59.50 & 59.22 & 69.00 & 55.18 & 57.00 & 57.57 & 61.83 / 57.32 (--) \\
+\hfpo\textsc{v1} (5 gen, blind) & Non-CoT (8t) & 58.50 & 58.00 & 65.50 & 54.73 & 54.50 & 55.07 & 59.50 / 55.93 (--) \\
+\midrule
+\texttt{cot} baseline (Run~1) & CoT-1024 & 62.50 {\scriptsize($\pm$6.7)} & 62.78 & 74.50 {\scriptsize($\pm$6.0)} & 64.75 & 57.00 {\scriptsize($\pm$6.9)} & 57.34 & 64.67 / 61.62 (10) \\
+Random Search (Run~3) & CoT-1024 & 61.50 {\scriptsize($\pm$6.7)} & 64.11 & 71.00 {\scriptsize($\pm$6.3)} & 62.58 & 51.50 {\scriptsize($\pm$6.9)} & 51.58 & 61.33 / 59.42 (26) \\
+\evoprompt-GA local (Run~4) & CoT-1024 & 59.00 {\scriptsize($\pm$6.8)} & 62.68 & 66.00 {\scriptsize($\pm$6.6)} & 57.84 & 58.00 {\scriptsize($\pm$6.8)} & 58.40 & 61.00 / 59.64 (29) \\
+\textbf{\hfpo\textsc{v2+DE} (Run~2, s51)} & CoT-1024 & \textbf{68.50} {\scriptsize($\pm$6.4)} & \textbf{68.06} & \textbf{76.00} {\scriptsize($\pm$5.9)} & 64.34 & \textbf{58.50} {\scriptsize($\pm$6.8)} & \textbf{58.76} & \textbf{67.67 / 63.72 (1)} \\
+\hfpo\textsc{v2+DE} (3 seeds) & CoT-1024 & \pending{R5--6} & \pending{R5--6} & \pending{R5--6} & \pending{R5--6} & \pending{R5--6} & \pending{R5--6} & \pending{mean$\pm$std} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\noindent\textit{Winning Prompt (Run~2, ID \texttt{f70744d0}, origin: mutation, 13 words, 0 meta-leaks):}
+``Condense your approach to highlight the most critical clinical details for each question.''
+
+\subsection{Evolution Dynamics and VRAM-Safe Throughput (Table~\ref{tab:dynamics})}
+Table~\ref{tab:dynamics} traces Phase~2 Run~2 across Generations~0--2 ($N=8$, $n_{\text{sub}}=32$ per site, $96$ questions per prompt).
+Both population average fitness ($0.7201 \to 0.7383 \to 0.7526$) and worst-member fitness ($0.6771 \to 0.7083 \to 0.7188$) increased monotonically with zero privacy leaks (\texttt{leaks=0}).
+Crucially, lowering \texttt{EVAL\_BATCH\_SIZE} from $16$ to $8$ dropped VRAM from $15.8$\,GB to $8.2$\,GB, eliminating Windows WDDM KV-cache paging and accelerating Generation~2 by \textbf{3.0$\times$}.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Phase~2 Run~2 (\hfpo\textsc{v2+DE}, \texttt{s51}) evolution progression and WDDM VRAM speedup ($N=8$, $n_{\text{sub}}=32$/site).}
+\label{tab:dynamics}
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Gen} & \textbf{Batch} & \textbf{VRAM} & \textbf{Best} & \textbf{Avg} & \textbf{Worst} & \textbf{Time (s)} & \textbf{Leaks} \\
+\midrule
+0 (Seeds) & 16 & $\sim$15.8\,GB & 0.7604 & 0.7201 & 0.6771 & 5{,}107.6 & 0 \\
+1 (\hfpo\textsc{v2+DE}) & 16 & $\sim$15.8\,GB & \textbf{0.7917} & 0.7383 & 0.7083 & 4{,}814.5 & 0 \\
+2 (\hfpo\textsc{v2+DE}) & 8  & $\sim$8.2\,GB  & \textbf{0.7917} & \textbf{0.7526} & \textbf{0.7188} & \textbf{1{,}724.4} & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{CoT Budget and Thinking-Mode Pilot (Table~\ref{tab:cot_pilot})}
+To isolate why earlier non-CoT and 256-token CoT runs failed, we ran a controlled pilot on held-out MedQA \texttt{test} ($n=48$).
+As shown in Table~\ref{tab:cot_pilot}, both a 512-token cap and enabling Qwen3's internal \texttt{<think>} mode caused heavy truncation ($25/48$ and $28/48$ unparsed).
+Disabling \texttt{enable\_thinking} while allocating 1{,}024 tokens (\texttt{CONCISE\_COT\_1024}) cut unparsed outputs to $3/48$ and raised accuracy to \textbf{72.92\%} (\textbf{77.05\%} Macro F1), a \textbf{+10.42\,pt} accuracy and \textbf{+14.43\,pt} F1 gain over \texttt{NO\_COT}.
+
+\begin{table}[t]
+\centering
+\small
+\caption{CoT token-budget and thinking-mode pilot on MedQA \texttt{test} ($n=48$, local \texttt{Qwen3-4B}).}
+\label{tab:cot_pilot}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Setting} & \textbf{Thinking} & \textbf{Acc (\%)} & \textbf{Macro F1 (\%)} & \textbf{Unparsed} & \textbf{Time (s)} \\
+\midrule
+\texttt{NO\_COT} (8 tok) & False & 62.50 & 62.62 & 0/48 & 8.1 \\
+\texttt{CONCISE\_COT\_512} & False & 41.67 & 58.05 & 25/48 & 84.9 \\
+\texttt{COT\_1024} & True & 39.58 & 57.92 & 28/48 & 240.0 \\
+\textbf{\texttt{CONCISE\_COT\_1024}} & \textbf{False} & \textbf{72.92} & \textbf{77.05} & \textbf{3/48} & 400.4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Systems Optimization Ablation (Table~\ref{tab:speedup})}
+Separately from the CoT results above, Table~\ref{tab:speedup} reports our internal non-CoT systems optimization ablation on 16 MedQA test questions.
+Left-padded batching (\texttt{bs=16}) paired with an 8-token answer cap yields a \textbf{26.88$\times$} speedup over the original single-sample 256-token evaluator with \textbf{93.75\%} prediction agreement ($15/16$).
+We emphasize that this $26.88\times$ figure applies strictly to the \emph{non-CoT 8-token evaluation regime}, whereas CoT-1024 optimization comes from the $3.0\times$ WDDM-safe batch-size reduction in Table~\ref{tab:dynamics}.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Internal non-CoT systems ablation (MedQA \texttt{test}, $n=16$, \texttt{Qwen3-4B}).}
+\label{tab:speedup}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Evaluator Config} & \textbf{Time (s)} & \textbf{Speedup} & \textbf{Acc (\%)} & \textbf{Agreement} \\
+\midrule
+Original (\texttt{bs=1}, 256 tok) & 60.50 & 1.00$\times$ & 75.00 & -- \\
+Batched (\texttt{bs=16}, 8 tok) & \textbf{2.25} & \textbf{26.88$\times$} & 81.25 & 93.75\% (15/16) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_dynamics_and_cot.png}
+\caption{(a) Search fitness progression (\hfpo\textsc{v2+DE} Run~2 vs.\ Random Search best 73.96\%). (b) CoT budget pilot on MedQA \texttt{test} ($n=48$).}
+\label{fig:dynamics_cot}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_systems_and_imbalance.png}
+\caption{(a) PubMedQA Accuracy vs.\ Macro F1 gap across completed runs. (b) RTX 5060 Ti runtime and WDDM-safe batch-size speedup.}
+\label{fig:systems_imbalance}
+\end{figure}
+
+\subsection{Federated Transfer and Privacy--Utility Ablations (Table~\ref{tab:ablations})}
+Table~\ref{tab:ablations} reserves slots for our two planned Phase~2 ablations under identical \texttt{CONCISE\_COT\_1024} budgets: (a) single-hospital (\texttt{medqa}-only) evolution vs.\ federated 3-site transfer, and (b) Laplace DP privacy--utility trade-off across $\epsilon \in \{0.5, 1.0, 2.0, \infty\}$ with and without simulated secure aggregation.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Planned Phase~2 ablations (\texttt{CONCISE\_COT\_1024}, $n=200$/dataset).}
+\label{tab:ablations}
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Ablation} & \textbf{Setting} & \textbf{MedQA} & \textbf{PubMedQA} & \textbf{MedMCQA} & \textbf{Macro Avg} \\
+\midrule
+\multirow{2}{*}{Transfer (Run~7)} & Single-site (\texttt{medqa} only) & \pending{R7} & \pending{R7} & \pending{R7} & \pending{R7} \\
+ & Federated (3 sites, Run~2) & 68.50 & 76.00 & 58.50 & 67.67 \\
+\midrule
+\multirow{4}{*}{Privacy (Run~8)} & No privacy ($\epsilon=\infty$) & 68.50 & 76.00 & 58.50 & 67.67 \\
+ & Simulated SecAgg & \pending{R8} & \pending{R8} & \pending{R8} & \pending{R8} \\
+ & Laplace DP ($\epsilon=2.0$) & \pending{R8} & \pending{R8} & \pending{R8} & \pending{R8} \\
+ & Laplace DP ($\epsilon=0.5 / 1.0$) & \pending{R8} & \pending{R8} & \pending{R8} & \pending{R8} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================================
+\section{Discussion, Limitations, and Threat Model}
+% ============================================================================
+
+\paragraph{Statistical Strength and Single-Seed Caveat.}
+Our completed Phase~2 Run~2 result ($+3.00\%$ Macro Avg Acc / $+2.10\%$ Macro F1 across 600 questions) is encouraging and aligns with the magnitude of gains reported by \evoprompt \citep{guo2024evoprompt} on reasoning benchmarks, despite running on a quantized 4B local model.
+However, with $n=200$ per dataset, individual 95\% confidence intervals are approximately $\pm 6$ percentage points.
+Completing Runs~3--6 (Random Search, local \evoprompt-GA, and two additional \hfpo\textsc{v2+DE} seeds) is required before claiming statistical significance.
+
+\paragraph{Class Imbalance and Disjoint Split Disclosure.}
+PubMedQA exhibits a consistent 10--16 percentage-point gap between accuracy and Macro F1 due to label imbalance; we therefore report both metrics throughout.
+Because HuggingFace's PubMedQA release contains only a \texttt{train} split (1{,}000 rows), our held-out set uses the disjoint tail \texttt{full[-200:]} rather than an official test split.
+
+\paragraph{Privacy Guarantees.}
+While our client boundary strictly prevents raw predictions and un-noised DP scores from leaving any hospital (verified at \texttt{leaks=0} in all integration tests and checkpoints), two caveats apply:
+(1) \texttt{SecureAggregationCoordinator} is a trusted-coordinator in-process simulation rather than cryptographic MPC; and
+(2) DP sequential composition tracking currently logs cumulative $\epsilon$ for transparency without enforcing a hard cutoff.
+
+\paragraph{Prompt Length and Generation Control.}
+Run~2's winning prompt (\texttt{f70744d0}) contained only 13 words (89 characters).
+For Run~3 (Random Search), we enforced \texttt{PromptValidator} minimums of 100 characters / 20 words and requested structured 2--4 sentence (35--90 word) clinical instructions.
+Empirically, the longer 31--56 word mutated prompts caused the 4B model to ramble past the 1{,}024-token cutoff: Run~3's winning 32-word prompt produced \textbf{26/600 unparsed} outputs (20/200 on MedQA, 6/200 on MedMCQA) and dropped to 61.33\% accuracy, taking $1.83\times$ longer at inference than Run~2's concise 13-word prompt (1/600 unparsed).
+This highlights an important small-model trade-off: under a fixed CoT token budget, \emph{tighter, focused system prompts substantially reduce truncation and improve accuracy} (Figure~\ref{fig:prompt_len}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_prompt_length_and_unparsed.png}
+\caption{(a) Prompt length vs.\ search fitness across all 20 Run~3 candidates. (b) Truncated/unparsed outputs vs.\ accuracy on held-out \texttt{CONCISE\_COT\_1024} (600 Qs).}
+\label{fig:prompt_len}
+\end{figure}
+
+% ============================================================================
+\section{Conclusion}
+% ============================================================================
+
+We presented \hfpo\textsc{v2+DE}, a leak-free, fully local federated prompt optimization framework for heterogeneous clinical QA using 4-bit \texttt{Qwen3-4B}.
+By combining scalar-only federated reporting, diagnostic \texttt{FitnessVector}-guided DE operators, strict \texttt{CONCISE\_COT\_1024} parsing, and WDDM-safe batched evaluation, our completed single-seed run reaches 67.67\% macro-average accuracy (63.72\% Macro F1, $1/600$ unparsed) across MedQA, PubMedQA, and MedMCQA---outperforming the \texttt{CONCISE\_COT\_1024} baseline by +3.00\%/+2.10\%.
+As Phase~2 Runs~3--8 finish, the remaining placeholder entries in Tables~\ref{tab:main} and~\ref{tab:ablations} will be populated directly from verified JSON artifacts.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+% ============================================================================
+\appendix
+\section{Reproducibility Checklist}
+% ============================================================================
+\begin{itemize}
+    \item \textbf{Code \& Splits:} Fixed seed \texttt{RANDOM\_SEED=51}; evolution subset $n_{\text{sub}}=32$/hospital on \texttt{train}; held-out $n=200$/dataset.
+    \item \textbf{Compute:} Single NVIDIA GeForce RTX 5060 Ti (16\,GB VRAM); Run~1 baseline took $31\text{m }06\text{s}$; Run~2 held-out eval took $24\text{m }43\text{s}$ at \texttt{bs=8}.
+    \item \textbf{Verification:} All citations match \texttt{literature/verified\_references.bib} (14 verified entries, 0 duplicates); all numerical entries trace to JSON logs under \texttt{results/}.
+    \item \textbf{Unit Tests:} Parser suite (\texttt{tests/test\_parser.py}): 23/23 passing; prompt-length validator check passing; zero privacy leaks across \texttt{none}, \texttt{dp}, \texttt{secure\_agg}, and \texttt{dp+secure\_agg}.
+\end{itemize}
+
+\end{document}

@@ -38,7 +38,7 @@ Report accuracy as percentages with 1 decimal place. Where noted, include ± 95%
 | **Aggregate** |                  **0.6812** |                  **100** |
 
 **Notes:**
--
+- *(Audit note 2026-12-30: `random_search_results.csv` on disk contains only 17 completed candidates with per-dataset maxes `0.70 / 0.78 / 0.65` and best single prompt `0.6733`; `random_search_results_subset100_cand100.csv` cand #5 was evaluated on `n=9`. Re-run compute-matched random search under `CONCISE_COT_1024` for final Table 1.)*
 
 ---
 
@@ -71,8 +71,8 @@ k
 | 5 | **0.7300** | 0.6815 | 0.6467 | 1946.6 | **Identify the option that best represents the clinical judgment...** |
 | 6 | 0.7300 | 0.6763 | 0.6033 | 1794.7 | Identify the option that best represents the clinical judgment... |
 | 7 | 0.7300 | 0.6705 | 0.6000 | 1832.4 | Identify the option that best represents the clinical judgment... |
-| 8 | **0.7300** | **0.6952** | 0.6567 | 2275.2 | Identify the option that best represents the clinical judgment... |
-<!-- | 8 | 0.7300 | 0.6728 | 0.5767 | 1785.7 | Identify the option that best represents the clinical judgment... |
+| 8 | **0.7300** | **0.6728** | 0.5767 | 1785.7 | Identify the option that best represents the clinical judgment... |
+<!-- | 19 (previously mislabeled as 8) | 0.7300 | 0.6952 | 0.6567 | 2275.2 | Identify the option that best represents the clinical judgment... |
 | 9 | 0.7300 | 0.6752 | 0.6200 | 2924.3 | Identify the option that best represents the clinical judgment... |
 | 10 | 0.7300 | 0.6813 | 0.6267 | 5891.3 | Identify the option that best represents the clinical judgment... |
 | 11 | 0.7300 | 0.6783 | 0.5833 | 4587.6 | Identify the option that best represents the clinical judgment... |
@@ -88,7 +88,7 @@ k
 - **Plateau at generation 5** (0-indexed): best fitness reaches 0.7300 and stays flat
 - **Mean population fitness** gradually improves from 0.655 → 0.695 despite best staying flat
 - **Worst fitness** remains volatile (0.57–0.66), indicating ongoing diversity
-- **Total wall-clock**: ~2.2 hours per generation average (varies 30 min – 3.3 hrs)
+- **Total wall-clock**: 17.58 hours total (`63,278 s`), mean **52.7 min/generation** (`0.88 hr/gen`; range 30 min – 3.3 hrs) *(corrected from earlier ~2.2 hr/gen typo)*
 
 **Best prompt (found at Gen 5, carried forward as elite):**
 > `Identify the option that best represents the clinical judgment of an experienced practitioner, emphasizing evidence-based decision-making and the avoidance of misleading or irrelevant choices.`
@@ -223,7 +223,7 @@ Best-evolved prompt from primary run, evaluated (inference-only) on datasets it 
 - **Plateau at generation 5** (0-indexed): best fitness reaches 0.7300 and stays flat through gen 19
 - **Mean population fitness** gradually improves from 0.655 → 0.695 despite best staying flat
 - **Worst fitness** remains volatile (0.57–0.66), indicating ongoing diversity
-- **Total wall-clock**: ~2.2 hours per generation average (varies 30 min – 3.3 hrs)
+- **Total wall-clock**: 17.58 hours total (`63,278 s`), mean **52.7 min/generation** (`0.88 hr/gen`; range 30 min – 3.3 hrs) *(corrected from earlier ~2.2 hr/gen typo)*
 
 **Best prompt (found at Gen 5, carried forward as elite):**
 > `Identify the option that best represents the clinical judgment of an experienced practitioner, emphasizing evidence-based decision-making and the avoidance of misleading or irrelevant choices.`

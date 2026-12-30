@@ -1,0 +1,144 @@
+{
+  "model_key": "4b",
+  "model_name": "Qwen/Qwen3-4B",
+  "batch_size": 16,
+  "max_new_tokens_eval": 8,
+  "ab_benchmark": {
+    "dataset": "medqa",
+    "split": "test",
+    "n": 16,
+    "batch_size": 16,
+    "old_time_s": 60.5,
+    "new_time_s": 2.25,
+    "speedup_x": 26.88,
+    "old_acc": 0.75,
+    "new_acc": 0.8125,
+    "prediction_agreement": 0.9375
+  },
+  "heldout_eval": {
+    "expert": {
+      "medqa": {
+        "n": 100,
+        "accuracy": 0.6,
+        "se": 0.049,
+        "ci95": 0.096,
+        "macro_f1": 0.5957,
+        "split": "test"
+      },
+      "pubmedqa": {
+        "n": 100,
+        "accuracy": 0.68,
+        "se": 0.0466,
+        "ci95": 0.0914,
+        "macro_f1": 0.5879,
+        "split": "train_tail_disjoint"
+      },
+      "medmcqa": {
+        "n": 100,
+        "accuracy": 0.5,
+        "se": 0.05,
+        "ci95": 0.098,
+        "macro_f1": 0.491,
+        "split": "validation"
+      },
+      "macro_avg": {
+        "accuracy": 0.5933,
+        "macro_f1": 0.5582,
+        "elapsed_s": 37.06
+      }
+    },
+    "board_exam": {
+      "medqa": {
+        "n": 100,
+        "accuracy": 0.59,
+        "se": 0.0492,
+        "ci95": 0.0964,
+        "macro_f1": 0.5911,
+        "split": "test"
+      },
+      "pubmedqa": {
+        "n": 100,
+        "accuracy": 0.72,
+        "se": 0.0449,
+        "ci95": 0.088,
+        "macro_f1": 0.5853,
+        "split": "train_tail_disjoint"
+      },
+      "medmcqa": {
+        "n": 100,
+        "accuracy": 0.54,
+        "se": 0.0498,
+        "ci95": 0.0977,
+        "macro_f1": 0.533,
+        "split": "validation"
+      },
+      "macro_avg": {
+        "accuracy": 0.6167,
+        "macro_f1": 0.5698,
+        "elapsed_s": 35.79
+      }
+    },
+    "hfpo_gen5_elite": {
+      "medqa": {
+        "n": 100,
+        "accuracy": 0.58,
+        "se": 0.0494,
+        "ci95": 0.0967,
+        "macro_f1": 0.579,
+        "split": "test"
+      },
+      "pubmedqa": {
+        "n": 100,
+        "accuracy": 0.68,
+        "se": 0.0466,
+        "ci95": 0.0914,
+        "macro_f1": 0.603,
+        "split": "train_tail_disjoint"
+      },
+      "medmcqa": {
+        "n": 100,
+        "accuracy": 0.51,
+        "se": 0.05,
+        "ci95": 0.098,
+        "macro_f1": 0.5077,
+        "split": "validation"
+      },
+      "macro_avg": {
+        "accuracy": 0.59,
+        "macro_f1": 0.5632,
+        "elapsed_s": 39.02
+      }
+    },
+    "hfpo_gen6_crossover": {
+      "medqa": {
+        "n": 100,
+        "accuracy": 0.59,
+        "se": 0.0492,
+        "ci95": 0.0964,
+        "macro_f1": 0.5848,
+        "split": "test"
+      },
+      "pubmedqa": {
+        "n": 100,
+        "accuracy": 0.68,
+        "se": 0.0466,
+        "ci95": 0.0914,
+        "macro_f1": 0.5735,
+        "split": "train_tail_disjoint"
+      },
+      "medmcqa": {
+        "n": 100,
+        "accuracy": 0.5,
+        "se": 0.05,
+        "ci95": 0.098,
+        "macro_f1": 0.4976,
+        "split": "validation"
+      },
+      "macro_avg": {
+        "accuracy": 0.59,
+        "macro_f1": 0.552,
+        "elapsed_s": 37.45
+      }
+    }
+  }
+}

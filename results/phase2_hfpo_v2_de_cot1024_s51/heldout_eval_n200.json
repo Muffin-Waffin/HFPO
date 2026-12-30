@@ -1,0 +1,49 @@
+{
+  "experiment": "phase2_hfpo_v2_de_cot1024_s51_heldout_n200",
+  "prompt": "Condense your approach to highlight the most critical clinical details for each question.",
+  "leaks": 0,
+  "batch_size": 8,
+  "datasets": {
+    "medqa": {
+      "n": 200,
+      "accuracy": 0.685,
+      "se": 0.0328,
+      "ci95": 0.0644,
+      "macro_f1": 0.6806,
+      "split": "test",
+      "unparsed": 1,
+      "finished_n": 199,
+      "finished_acc": 0.6884,
+      "elapsed_s": 753.0
+    },
+    "pubmedqa": {
+      "n": 200,
+      "accuracy": 0.76,
+      "se": 0.0302,
+      "ci95": 0.0592,
+      "macro_f1": 0.6434,
+      "split": "train_tail_disjoint",
+      "unparsed": 0,
+      "finished_n": 200,
+      "finished_acc": 0.76,
+      "elapsed_s": 338.8
+    },
+    "medmcqa": {
+      "n": 200,
+      "accuracy": 0.585,
+      "se": 0.0348,
+      "ci95": 0.0683,
+      "macro_f1": 0.5876,
+      "split": "validation",
+      "unparsed": 0,
+      "finished_n": 200,
+      "finished_acc": 0.585,
+      "elapsed_s": 378.6
+    }
+  },
+  "macro_avg": {
+    "accuracy": 0.6767,
+    "macro_f1": 0.6372,
+    "total_elapsed_s": 1482.6
+  }
+}

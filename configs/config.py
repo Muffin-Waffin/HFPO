@@ -176,10 +176,23 @@ DEFAULT_MODEL = "4b"
 #
 # WHAT NOT TO CHANGE: These are runtime defaults; override per-experiment instead
 # ============================================================================
-MAX_NEW_TOKENS = 256      # CHANGE: 128-2048 depending on task & VRAM
-MAX_NEW_TOKENS_COT = 1536  # CHANGE: Token budget for CoT reasoning + answer
-TEMPERATURE = 0.2         # CHANGE: 0.0 (deterministic) to 1.0 (creative)
-DATASET_SPLIT = "train"   # CHANGE: Dataset split for evaluation
+MAX_NEW_TOKENS = 256      # Prompt generation / general default
+MAX_NEW_TOKENS_EVAL = 8   # Non-CoT MCQ / yes-no-maybe evaluation cap (saves runaway decoding)
+MAX_NEW_TOKENS_COT = 1024  # CoT reasoning + Answer: X budget (prevents truncation)
+EVAL_BATCH_SIZE = 8       # Sized for CoT-1024 KV-cache to stay under 16GB VRAM (set to 1 to revert to sequential)
+USE_COT_EVAL = True       # Evolve & evaluate CoT reasoning prompts (like EvoPrompt BBH)
+ENABLE_THINKING_COT = False  # False = concise CoT (3x faster, fewer cutoffs); True = full <think> block
+TEMPERATURE = 0.6         # Optimizer prompt-generation temperature (EvoPrompt uses 0.5+)
+# HFPO v2 upgrades (all toggleable for clean ablations)
+USE_FITNESS_FEEDBACK = True          # Inject per-hospital FitnessVector summary into mutation/crossover prompts
+USE_ELITIST_SURVIVOR_POOL = True     # (N + N) -> Top-N survival (prevents bad children replacing good parents)
+USE_DE_CROSSOVER = True              # EvoPrompt-style DE diff-combination on crossover (mutate differences, keep shared)
+FORMAT_SUFFIX = (
+    "Choose the single best answer based on clinical evidence. "
+    "Return ONLY the single valid option (letter A/B/C/D, or yes/no/maybe)."
+)                                    # Set to "" to disable format-preserving suffix
+DATASET_SPLIT = "train"   # Evolution split (use held-out validation/test for final reporting!)
+EVAL_TEST_SPLIT = "validation"  # Held-out split for final reported test metrics
 
 # ============================================================================
 # GENETIC ALGORITHM (GA) PARAMETERS
@@ -228,8 +241,14 @@ GA_GENERATIONS = 10
 GA_MUTATION_RATE = 0.35
 GA_CROSSOVER_RATE = 0.65
 GA_TOURNAMENT_SIZE = 3
+ELITE_COUNT = 2
 EVALUATION_SUBSET_SIZE = 100
 RANDOM_SEED = 51
+TASK_DESCRIPTION = (
+    "Answer biomedical and clinical question-answering problems accurately "
+    "by selecting exactly one valid option from the choices provided "
+    "(including multiple-choice and yes/no/maybe research questions)."
+)
 
 # Adaptive Mutation Configuration
 USE_ADAPTIVE_MUTATION = True

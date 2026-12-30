@@ -9,6 +9,7 @@ logic. It only converts a PromptGenerationRequest into a formatted
 prompt string using the predefined mutation and crossover templates.
 """
 
+from configs import config
 from .models import PromptGenerationRequest, ParentPerformance
 from .prompts.prompt_utils.crossover import CROSSOVER_TEMPLATE
 import random
@@ -208,16 +209,62 @@ class PromptTemplateBuilder:
             method_description=strategy_description,
         )
 
+        if config.USE_FITNESS_FEEDBACK and request.parent_a_performance is not None:
+            feedback_block = (
+                f"\n\n{performance_summary}\n"
+                "Targeted Improvement Goal: Keep what works on the strongest objective, "
+                "and improve reasoning specifically for the weakest objective. "
+                "Write a substantive 2-4 sentence system prompt (35-90 words) and "
+                "do NOT remove instructions that ask for a single valid answer option.\n"
+            )
+            instruction = f"{instruction}{feedback_block}"
+
         return self._last_mutation_operator, instruction
     def _build_crossover(self, request: PromptGenerationRequest) -> tuple[str, str]:
-        """Formats the crossover template for a request."""
+        """Formats the crossover template (or EvoPrompt-style DE diff-combination)."""
         if request.parent_b is None:
             raise RuntimeError(
                 "Crossover request is missing parent_b."
             )
+        if getattr(config, "USE_DE_CROSSOVER", False):
+            perf_a = self._format_performance_summary(request.parent_a_performance, None)
+            perf_b = self._format_performance_summary(request.parent_b_performance, None)
+            instruction = (
+                "Follow these Differential Evolution steps to create a stronger clinical prompt:\n"
+                "1. Identify the DIFFERENT parts between Parent A and Parent B (keep their shared strengths).\n"
+                "2. Mutate ONLY the different parts to improve reasoning on the weaker hospital objective(s).\n"
+                "3. Combine the mutated differences with the stronger parent into one substantive, structured system prompt (2 to 4 sentences, roughly 35 to 90 words) with concrete clinical reasoning steps.\n"
+                "4. Do NOT remove instructions asking for clear reasoning and a single valid answer option.\n\n"
+                f"Task Description:\n{request.task_description}\n\n"
+                f"Parent A:\n{request.parent_a.text}\n\n"
+                f"Parent B:\n{request.parent_b.text}\n"
+            )
+            if config.USE_FITNESS_FEEDBACK:
+                instruction += f"\nParent A Performance:\n{perf_a}\n\nParent B Performance:\n{perf_b}\n"
+            instruction += (
+                "\nDo NOT mention 'Parent A', 'Parent B', dataset names "
+                "(medqa/pubmedqa/medmcqa), or 'objective(s)' in the prompt. "
+                "Return ONLY the final rewritten system prompt and nothing else.\n"
+            )
+            return "crossover", instruction
+
         instruction = CROSSOVER_TEMPLATE.format(
             task_description=request.task_description,
             parent_a=request.parent_a.text,
             parent_b=request.parent_b.text,
         )
+        if config.USE_FITNESS_FEEDBACK and (
+            request.parent_a_performance is not None
+            or request.parent_b_performance is not None
+        ):
+            perf_a = self._format_performance_summary(request.parent_a_performance, None)
+            perf_b = self._format_performance_summary(request.parent_b_performance, None)
+            feedback_block = (
+                f"\n\nParent A Performance:\n{perf_a}\n\n"
+                f"Parent B Performance:\n{perf_b}\n\n"
+                "Targeted Crossover Goal: Combine the strongest traits of each parent "
+                "for their best objectives while fixing their shared weaknesses. "
+                "Do NOT remove instructions that ask for a single concise valid option.\n"
+            )
+            instruction = f"{instruction}{feedback_block}"
         return "crossover", instruction

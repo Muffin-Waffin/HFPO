@@ -99,6 +99,8 @@ class HospitalClient:
         dataset: Any,
         evaluator: Evaluator,
         privacy_mechanism: PrivacyMechanism | None = None,
+        expose_predictions: bool = False,
+        batch_size: int = 1,
     ) -> None:
         """Initialize a HospitalClient with its private evaluation resources.
 
@@ -131,6 +133,10 @@ class HospitalClient:
         self._privacy_mechanism: PrivacyMechanism = (
             privacy_mechanism if privacy_mechanism is not None else NoPrivacyMechanism()
         )
+        self._expose_predictions: bool = expose_predictions
+        if batch_size < 1:
+            raise ValueError(f"HospitalClient batch_size must be >= 1, got {batch_size}.")
+        self._batch_size: int = batch_size
 
     def evaluate_prompt(self, prompt: PromptCandidate) -> EvaluationRecord:
         """Evaluate one prompt against this hospital's local dataset.
@@ -161,32 +167,62 @@ class HospitalClient:
         num_total = 0
         predictions: list[object] = []
 
-        for index, sample in enumerate(self.dataset, start=1):
-
-            if index == 1:
+        use_batch = (
+            self._batch_size > 1
+            and hasattr(self.evaluator, "score_batch")
+        )
+        if use_batch:
+            try:
+                all_samples = list(self.dataset)
                 print(
                     f"[{self.hospital_id}] "
-                    f"Started evaluating prompt {prompt.id[:8]}"
+                    f"Batched eval prompt {prompt.id[:8]} "
+                    f"(batch_size={self._batch_size}, n={len(all_samples)})"
                 )
-
-            if index % 100 == 0:
+                for start_idx in range(0, len(all_samples), self._batch_size):
+                    chunk = all_samples[start_idx : start_idx + self._batch_size]
+                    batch_results = self.evaluator.score_batch(prompt.text, chunk)
+                    for score, prediction, _clean_response in batch_results:
+                        num_correct += score
+                        num_total += 1
+                        predictions.append(prediction)
+            except Exception as exc:
                 print(
-                    f"[{self.hospital_id}] "
-                    f"Prompt {prompt.id[:8]}: "
-                    f"{index}/{len(self.dataset)} samples"
+                    f"[{self.hospital_id}] Batched eval failed "
+                    f"({type(exc).__name__}: {exc}); falling back to bs=1."
                 )
+                num_correct = 0
+                num_total = 0
+                predictions = []
+                use_batch = False
 
-            if hasattr(self.evaluator, "score_sample_details"):
-                score, prediction, _clean_response = self.evaluator.score_sample_details(
-                    prompt.text,
-                    sample,
-                )
-            else:
-                score = self.evaluator.score_sample(prompt.text, sample)
-                prediction = None
-            num_correct += score
-            num_total += 1
-            predictions.append(prediction)
+        if not use_batch:
+            for index, sample in enumerate(self.dataset, start=1):
+
+                if index == 1:
+                    print(
+                        f"[{self.hospital_id}] "
+                        f"Started evaluating prompt {prompt.id[:8]}"
+                    )
+
+                if index % 100 == 0:
+                    print(
+                        f"[{self.hospital_id}] "
+                        f"Prompt {prompt.id[:8]}: "
+                        f"{index}/{len(self.dataset)} samples"
+                    )
+
+                if hasattr(self.evaluator, "score_sample_details"):
+                    score, prediction, _clean_response = self.evaluator.score_sample_details(
+                        prompt.text,
+                        sample,
+                    )
+                else:
+                    score = self.evaluator.score_sample(prompt.text, sample)
+                    prediction = None
+                num_correct += score
+                num_total += 1
+                predictions.append(prediction)
         print(
             f"[{self.hospital_id}] "
             f"Finished prompt {prompt.id[:8]}"
@@ -200,6 +236,9 @@ class HospitalClient:
             f"in {elapsed:.1f}s "
             f"({num_correct}/{num_total})"
         )
+        record_metadata: dict[str, object] = {}
+        if self._expose_predictions:
+            record_metadata["predictions"] = predictions
         record = EvaluationRecord(
             prompt_id=prompt.id,
             hospital_id=self.hospital_id,
@@ -207,7 +246,7 @@ class HospitalClient:
             score=evaluation_score,
             num_correct=num_correct,
             num_total=num_total,
-            metadata={"predictions": predictions},
+            metadata=record_metadata,
         )
 
         # Apply local privacy mechanism (DP noise, etc.) before record leaves hospital

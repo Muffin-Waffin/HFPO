@@ -43,15 +43,19 @@ class DifferentialPrivacyMechanism(PrivacyMechanism):
         sensitivity: float | None = None,
         clip_scores: bool = True,
         random_seed: int | None = None,
+        include_original_for_debug: bool = False,
     ) -> None:
         """Initialize the DP mechanism.
 
         Args:
-            epsilon: Privacy budget ε > 0. Smaller values add more noise.
+            epsilon: Per-query privacy budget ε > 0. Smaller values add more noise.
             sensitivity: Sensitivity Δ of the accuracy query.
                 If None, computed as 1 / subset_size at apply() time.
             clip_scores: If True, clip noisy scores to valid [0, 1] range.
             random_seed: Optional seed for reproducible noise (for testing).
+            include_original_for_debug: If True, attach un-noised score to
+                metadata for local debugging ONLY. Must remain False in any
+                privacy-preserving or paper experiment.
 
         Raises:
             ValueError: If epsilon <= 0.
@@ -62,9 +66,38 @@ class DifferentialPrivacyMechanism(PrivacyMechanism):
         self.epsilon = float(epsilon)
         self._fixed_sensitivity = sensitivity
         self.clip_scores = clip_scores
+        self._include_original_for_debug = include_original_for_debug
+        self._queries_by_hospital: dict[str, int] = {}
         self._rng = secrets.SystemRandom()
         if random_seed is not None:
             self._rng = random.Random(random_seed)
+
+    @property
+    def queries_by_hospital(self) -> dict[str, int]:
+        """Number of DP queries answered per hospital."""
+        return dict(self._queries_by_hospital)
+
+    def cumulative_epsilon(self, hospital_id: str | None = None) -> float:
+        """Return cumulative epsilon under basic sequential composition.
+
+        If ``hospital_id`` is provided, returns that hospital's spent budget;
+        otherwise returns the worst-case (maximum) spent budget across all
+        hospitals seen by this mechanism.
+        """
+        if hospital_id is not None:
+            return self._queries_by_hospital.get(hospital_id, 0) * self.epsilon
+        if not self._queries_by_hospital:
+            return 0.0
+        return max(self._queries_by_hospital.values()) * self.epsilon
+
+    def get_privacy_summary(self) -> dict[str, object]:
+        """Return privacy accounting summary for experiment logging."""
+        return {
+            "per_query_epsilon": self.epsilon,
+            "queries_by_hospital": self.queries_by_hospital,
+            "max_cumulative_epsilon": self.cumulative_epsilon(),
+            "composition": "basic_sequential",
+        }
 
     @property
     def sensitivity(self) -> float:
@@ -79,7 +112,8 @@ class DifferentialPrivacyMechanism(PrivacyMechanism):
 
     def _laplace_noise(self, scale: float) -> float:
         """Sample from Laplace(0, scale) using inverse transform."""
-        u = self._rng.random() - 0.5  # Uniform in (-0.5, 0.5)
+        u = self._rng.random() - 0.5  # Uniform in [-0.5, 0.5)
+        u = max(-0.5 + 1e-12, min(0.5 - 1e-12, u))  # Guard against math.log(0.0)
         return -scale * math.copysign(1.0, u) * math.log(1.0 - 2.0 * abs(u))
 
     def apply(
@@ -115,16 +149,26 @@ class DifferentialPrivacyMechanism(PrivacyMechanism):
             if self.clip_scores:
                 noisy_score = max(0.0, min(1.0, noisy_score))
 
+            self._queries_by_hospital[record.hospital_id] = (
+                self._queries_by_hospital.get(record.hospital_id, 0) + 1
+            )
+            cum_eps = self._queries_by_hospital[record.hospital_id] * self.epsilon
+
+            noisy_metadata: dict[str, object] = {
+                **record.metadata,
+                "dp_noise_scale": scale,
+                "dp_epsilon": self.epsilon,
+                "dp_cumulative_epsilon": cum_eps,
+                "dp_query_count": self._queries_by_hospital[record.hospital_id],
+            }
+            if self._include_original_for_debug:
+                noisy_metadata["dp_original_score"] = record.score
+
             noisy_record = replace(
                 record,
                 score=noisy_score,
                 num_correct=int(round(noisy_score * record.num_total)),
-                metadata={
-                    **record.metadata,
-                    "dp_noise_scale": scale,
-                    "dp_epsilon": self.epsilon,
-                    "dp_original_score": record.score,
-                },
+                metadata=noisy_metadata,
             )
             noisy_records.append(noisy_record)
 

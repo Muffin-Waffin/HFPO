@@ -19,6 +19,7 @@ import random
 from typing import Any
 
 
+from configs import config
 from src.evolution.similarity import too_similar
 from src.evolution.prompt_logger import PromptLogger
 from src.evolution.mutation_prompt_logger import MutationPromptLogger
@@ -72,6 +73,7 @@ class EvolutionEngine:
         "_offspring_mutation_info",
         "_mutation_statistics",
         "_pending_mutation_statistics",
+        "_prev_evaluated",
     )
 
     def __init__(
@@ -178,6 +180,7 @@ class EvolutionEngine:
         self._min_children_for_evolution = min_children_for_evolution
         self._mutation_statistics = MutationStatistics()
         self._pending_mutation_statistics = {}  # child_id -> (parent_id, mutation_operator, parent_fitness)
+        self._prev_evaluated = []
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
@@ -228,9 +231,31 @@ class EvolutionEngine:
             print("Evaluating population...")
             evaluated_population = self._evaluate_population(generation)
 
-            # Record mutation prompt statistics after evaluation
+            # Record mutation prompt statistics after evaluation (on raw children before merging)
             if self._mutation_manager is not None and generation > self._start_generation:
                 self._record_mutation_results(evaluated_population, generation - 1)
+
+            # HFPO v2: (N + N) -> Top-N elitist survivor selection so bad children never
+            # replace strong parents (monotonically non-decreasing population quality).
+            if config.USE_ELITIST_SURVIVOR_POOL and self._prev_evaluated:
+                seen_texts: set[str] = set()
+                merged_pool: list[PromptCandidate] = []
+                for cand in sorted(
+                    self._prev_evaluated + evaluated_population,
+                    key=lambda p: p.fitness.average() if p.fitness is not None else -1.0,
+                    reverse=True,
+                ):
+                    norm = cand.text.strip().lower()
+                    if norm not in seen_texts:
+                        seen_texts.add(norm)
+                        merged_pool.append(cand)
+                evaluated_population = merged_pool[: self._population.max_population_size]
+                self._population = Population(
+                    prompts=evaluated_population,
+                    generation=generation,
+                    max_population_size=self._population.max_population_size,
+                )
+            self._prev_evaluated = list(evaluated_population)
 
             best = max(
                 evaluated_population,

@@ -85,16 +85,13 @@ import random
 # distribution rather than a shard of one shared dataset.
 # ---------------------------------------------------------------------------
 HOSPITAL_DATASET_NAMES: tuple[str, ...] = ("medqa", "pubmedqa", "medmcqa")
-DATASET_SPLIT: str = "train"
+DATASET_SPLIT: str = config.DATASET_SPLIT
 FEDERATION_DATASET_LABEL: str = "+".join(HOSPITAL_DATASET_NAMES)
-ELITE_COUNT: int = 2
+ELITE_COUNT: int = config.ELITE_COUNT
 EVALUATION_VERSION: str = "v1"
 OUTPUT_DIRECTORY: str = "results/hfpo_run"
-TOURNAMENT_RANDOM_SEED: int = 42
-TASK_DESCRIPTION: str = (
-    "Answer multiple-choice medical licensing exam questions correctly, "
-    "choosing exactly one option."
-)
+TOURNAMENT_RANDOM_SEED: int = config.RANDOM_SEED
+TASK_DESCRIPTION: str = config.TASK_DESCRIPTION
 
 
 # Seed mutation strategies (Generation 0) - (name, strategy) pairs
@@ -238,7 +235,7 @@ def _build_seed_population(max_population_size: int) -> Population:
     ]
 
     return Population(
-        prompts=seed_candidates,
+        prompts=seed_candidates[:max_population_size],
         generation=0,
         max_population_size=max_population_size,
     )
@@ -310,6 +307,30 @@ def main() -> None:
         action="store_true",
         help="Resume from the latest checkpoint instead of starting fresh.",
     )
+    parser.add_argument(
+        "--output-dir",
+        type=str,
+        default=OUTPUT_DIRECTORY,
+        help="Output directory for this run (defaults to results/hfpo_run).",
+    )
+    parser.add_argument(
+        "--generations",
+        type=int,
+        default=config.GA_GENERATIONS,
+        help="Number of generations to evolve (defaults to config.GA_GENERATIONS).",
+    )
+    parser.add_argument(
+        "--pop-size",
+        type=int,
+        default=config.GA_POPULATION_SIZE,
+        help="Population size (defaults to config.GA_POPULATION_SIZE).",
+    )
+    parser.add_argument(
+        "--subset-size",
+        type=int,
+        default=config.EVALUATION_SUBSET_SIZE,
+        help="Evaluation samples per hospital (defaults to config.EVALUATION_SUBSET_SIZE).",
+    )
     args = parser.parse_args()
 
     model, tokenizer = load_model()
@@ -357,12 +378,12 @@ def main() -> None:
     for dataset_name in HOSPITAL_DATASET_NAMES:
         dataset = load_dataset(dataset_name, split=DATASET_SPLIT)
 
-        if len(dataset) > config.EVALUATION_SUBSET_SIZE:
+        if len(dataset) > args.subset_size:
             random.seed(config.RANDOM_SEED)
 
             indices = random.sample(
                 range(len(dataset)),
-                config.EVALUATION_SUBSET_SIZE,
+                args.subset_size,
             )
 
             if hasattr(dataset, "select"):
@@ -389,8 +410,12 @@ def main() -> None:
                 evaluator=QwenEvaluator(
                     model=model,
                     tokenizer=tokenizer,
+                    cot=config.USE_COT_EVAL,
+                    max_new_tokens=config.MAX_NEW_TOKENS_COT if config.USE_COT_EVAL else config.MAX_NEW_TOKENS_EVAL,
+                    enable_thinking=config.ENABLE_THINKING_COT if config.USE_COT_EVAL else False,
                 ),
                 privacy_mechanism=hospital_privacy,
+                batch_size=config.EVAL_BATCH_SIZE,
             )
         )
 
@@ -417,10 +442,11 @@ def main() -> None:
         dataset_name=FEDERATION_DATASET_LABEL,
         evaluation_version=EVALUATION_VERSION,
         privacy_mechanism=server_privacy,
-        diagnostics_path=Path(OUTPUT_DIRECTORY) / "parent_child_diagnostics.jsonl",
+        max_parallel_workers=1 if config.EVAL_BATCH_SIZE > 1 else None,
+        diagnostics_path=Path(args.output_dir) / "parent_child_diagnostics.jsonl",
     )
 
-    output_manager = OutputManager(output_directory=OUTPUT_DIRECTORY)
+    output_manager = OutputManager(output_directory=args.output_dir)
 
     start_generation = 0
 
@@ -529,7 +555,7 @@ def main() -> None:
             start_generation = population.generation
             print(f"Resuming from generation {start_generation + 1}.")
     else:
-        population = _build_seed_population(config.GA_POPULATION_SIZE)
+        population = _build_seed_population(args.pop_size)
         for candidate in population:
             lineage_tracker.register(candidate)
 
@@ -569,7 +595,7 @@ def main() -> None:
         elitism=elitism,
         prompt_generator=prompt_generator,
         output_manager=output_manager,
-        num_generations=config.GA_GENERATIONS,
+        num_generations=args.generations,
         task_description=TASK_DESCRIPTION,
         temperature=config.TEMPERATURE,
         mutation_rate=config.GA_MUTATION_RATE,

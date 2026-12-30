@@ -36,7 +36,7 @@ Each candidate prompt must:
 - Remain a reusable system instruction rather than a concrete medical question.
 - Naturally encourage the reasoning methodology described above.
 - Introduce meaningful behavioral or structural differences from the other candidates.
-- Remain concise and coherent.
+- Be substantive and well-structured (2 to 4 clear sentences, roughly 35 to 90 words) giving concrete clinical reasoning steps rather than a vague one-liner.
 - Preserve useful characteristics of the parent prompt where appropriate.
 
 A reader should not be able to tell that two candidates came from the same generation request. If candidates share sentence structure, they are too similar.
@@ -74,10 +74,8 @@ Return exactly five candidates using this exact format:
 
 Do not output anything before Candidate 1 or after Candidate 5.
 
-The rewritten prompt must encourage concise reasoning.
+The prompt itself should be detailed and actionable (2 to 4 sentences, 35 to 90 words), while guiding the solver toward focused, direct reasoning during inference.
 
-Do not instruct the model to repeatedly verify, reconsider,
+Do not instruct the solver to repeatedly verify, reconsider,
 iterate indefinitely, or continue reasoning until certainty.
-
-Avoid instructions that substantially increase inference length.
 """

@@ -1,256 +1,117 @@
-# HFPO: Federated Genetic Algorithm for Prompt Optimization
+# HFPO: Heterogeneous Federated Prompt Optimization
 
-**Heterogeneous Federated Prompt Optimization (HFPO)** — A privacy-preserving framework that evolves system prompts across isolated medical institutions using genetic algorithms, without sharing patient data.
+**Privacy-Preserving Federated Prompt Optimization for Local Clinical Reasoning with Small Language Models.**
 
----
-
-## Overview
-
-FedGAPrompt solves a critical challenge in medical AI: **how to optimize prompts for clinical tasks when patient data cannot leave hospital servers**.
-
-- **Federated**: Each "hospital" evaluates prompts on its own private dataset locally. No raw data, predictions, or model internals leave the hospital.
-- **Genetic Algorithm**: Prompts evolve over generations via mutation, crossover, and elitism — guided by aggregated fitness scores from all hospitals.
-- **Heterogeneous**: Each hospital uses a *different* medical dataset (MedQA, PubMedQA, MedMCQA), so prompts generalize across question distributions.
-- **Adaptive Mutation**: Mutation strategies themselves evolve via meta-mutation, discovering better prompt-editing tactics over time.
+HFPO evolves discrete system prompts across multiple isolated clinical institutions (**MedQA**, **PubMedQA**, **MedMCQA**) using a **100% local, API-free 4-bit `Qwen/Qwen3-4B`** model on a single consumer GPU (RTX 5060 Ti, 16 GB VRAM) — without centralizing raw patient-style text or per-example predictions.
 
 ---
 
-## What Problem Does It Solve?
+## Key Results (Held-Out, `n = 200` / Dataset, 600 Questions Total)
 
-| Challenge | FedGAPrompt Solution |
-|-----------|---------------------|
-| Patient data cannot leave hospital networks | Federated evaluation — only aggregate fitness scores are shared |
-| Prompts optimized on one dataset don't generalize | Heterogeneous federation — each hospital has a different medical QA dataset |
-| Manual prompt engineering is slow and brittle | Genetic algorithm evolves prompts automatically over generations |
-| Fixed mutation strategies limit exploration | Adaptive mutation — mutation prompts evolve via meta-mutation |
-| No visibility into *why* prompts improve | Lineage tracking + parent-child fitness deltas + prediction agreement logs |
+All Phase 2 evaluations run locally on 4-bit NF4 `Qwen/Qwen3-4B` under the strict `CONCISE_COT_1024` protocol (`enable_thinking=False`, `max_new_tokens=1024`, strict labeled/final-line parser, `RANDOM_SEED=51`, `leaks=0`):
+
+| Method | Mode | MedQA (`test`) | PubMedQA (`train_tail_disjoint`) | MedMCQA (`validation`) | **Macro Avg (Acc / F1)** | Unparsed | Eval Time |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `expert` (manual) | Non-CoT (8t) | 58.50% / 58.43% | 65.50% / 54.68% | 54.00% / 54.44% | 59.33% / 55.85% | — | 71.2s |
+| `board_exam` (manual) | Non-CoT (8t) | 59.50% / 59.22% | 69.00% / 55.18% | 57.00% / 57.57% | 61.83% / 57.32% | — | 65.2s |
+| HFPO (5 gen, non-CoT) | Non-CoT (8t) | 58.50% / 58.00% | 65.50% / 54.73% | 54.50% / 55.07% | 59.50% / 55.93% | — | 65.5s |
+| `EvoPrompt-GA` local (Run 4, 31w) | CoT-1024 | 59.00% / 62.68% | 66.00% / 57.84% | 58.00% / 58.40% | 61.00% / 59.64% | 29/600 | 2,752.7s |
+| Random Search (Run 3, 32w) | CoT-1024 | 61.50% / 64.11% | 71.00% / 62.58% | 51.50% / 51.58% | 61.33% / 59.42% | 26/600 | 2,707.1s |
+| `cot` baseline (Run 1) | CoT-1024 | 62.50% / 62.78% | 74.50% / 64.75% | 57.00% / 57.34% | 64.67% / 61.62% | 10/600 | 1,865.7s |
+| **HFPO v2+DE (Run 2, s51, 13w)** | **CoT-1024** | **68.50% / 68.06%** | **76.00% / 64.34%** | **58.50% / 58.76%** | **67.67% / 63.72%** | **1/600** | **1,482.6s** |
+
+### Highlights
+- **+6.67% Macro Avg Acc / +4.08% Macro F1** over local **`EvoPrompt-GA`** (29× fewer unparsed, 1.86× faster inference).
+- **+6.34% Macro Avg Acc / +4.30% Macro F1** over compute-matched **Random Search** (26× fewer unparsed, 1.83× faster inference).
+- **+3.00% Macro Avg Acc / +2.10% Macro F1** over zero-shot **`CONCISE_COT_1024`** baseline (10× fewer unparsed, 1.26× faster inference).
+- **Search fitness:** `0.7917` (HFPO v2+DE) vs. `0.7604` (EvoPrompt-GA) vs. `0.7396` (Random Search).
+- **Winning prompt (`f70744d0`, 13 words, 0 meta-leaks):** `"Condense your approach to highlight the most critical clinical details for each question."`
+- **Systems efficiency:** Dropping CoT-1024 batch size `16 → 8` cut Windows WDDM VRAM from `15.8 GB` to `8.2 GB` (**3.0× faster** evolution). Separately, non-CoT 8-token batching achieved a **26.88×** internal speedup (`93.75%` agreement on 16 MedQA questions).
+
+> **Note:** Phase 2 results above are single-seed (`s51`). Multi-seed runs (`mean ± std`), single-hospital transfer ablation, and the empirical DP privacy–utility curve (`ε = 0.5 / 1.0 / 2.0`) are queued next.
 
 ---
 
-## Real-World Applications
+## Architecture & Privacy Design
 
-- **Medical LLM Research**: Benchmark federated prompt optimization across institutions
-- **Clinical Decision Support**: Evolve prompts that generalize across diverse patient populations
-- **Medical Education**: Generate high-quality prompts for student-facing QA systems
-- **Healthcare Documentation**: Optimize prompts for clinical note summarization without sharing PHI
-- **Privacy-Preserving AI**: Template for federated optimization in any sensitive domain
+![HFPO Architecture](paper/fig_architecture.png)
 
----
-
-## Features
-
-- **Multi-Hospital Federated Evaluation**: 3 hospitals (MedQA, PubMedQA, MedMCQA) with isolated datasets
-- **Genetic Algorithm Core**: Population-based evolution with tournament selection, elitism, mutation, crossover
-- **Adaptive Mutation Engine**: 8 seed mutation strategies + meta-mutation evolution every N generations
-- **Comprehensive Logging**: Generation snapshots, best prompts, parent-child diagnostics, mutation statistics
-- **Checkpoint/Resume**: Full state persistence — resume from any generation
-- **Quantized Model Support**: 4-bit quantization via bitsandbytes for consumer GPUs
-- **Multiple Model Backends**: Qwen, Phi-4, Llama-3, Mistral, Meditron, II-Medical, GPT-OSS
+- **Scalar-Only Client Boundary (`src/federated/hospital_client.py`):** Enforces `expose_predictions=False` by default so raw patient-style text and per-question predictions never leave any hospital.
+- **Laplace Differential Privacy (`src/federated/privacy/differential_privacy.py`):** Local Laplace noise with uniform clamping, `dp_original_score` stripped before transmission, and sequential composition tracking (`cumulative_epsilon()`, **0 extra ε on cached prompts**). *Currently reporting-only (no hard budget cutoff).*
+- **Simulated Secure Aggregation (`src/federated/privacy/secure_aggregation.py`):** Zero-sum masking so only the cross-site aggregate mean is recovered, stripping any residual leak keys. *Note: in-process trusted-coordinator simulation, not cryptographic MPC.*
+- **HFPO v2+DE Evolution Engine (`src/evolution/`):** Injects per-site `FitnessVector` diagnostics (strongest/weakest hospital) into Differential Evolution crossover and mutation, retains an elitist deduplicated `(N+N) → N` survival pool, and blocks optimizer meta-terms/dataset names via `_validate_no_meta_leak()`.
+- **Strict CoT Evaluation (`src/evaluation/scorer.py`):** Disables `<think>` bloat for `CONCISE_COT_1024`, rejects prose-article regex fallbacks, and supports left-padded batching (`EVAL_BATCH_SIZE=8`) with automatic `bs=1` fallback on OOM/error.
 
 ---
 
 ## Quick Start
 
-### Installation
+### 1. Installation
 
 ```bash
-# Clone and install dependencies
-git clone https://github.com/your-org/FedGAPrompt.git
-cd FedGAPrompt
+git clone https://github.com/Muffin-Waffin/HFPO.git
+cd HFPO
 pip install -r requirements.txt
-
-# Set up Hugging Face token (for gated models)
-echo "HUGGINGFACE_TOKEN=your_token_here" > .env
 ```
 
-### Run a Full HFPO Experiment
+### 2. Run Tests
 
 ```bash
-# Run 20 generations with default config (Qwen3-8B, population=20)
-python -m experiments.run_evolution
-
-# Resume from latest checkpoint
-python -m experiments.run_evolution --resume
+pytest tests/test_parser.py -v
 ```
 
-### Run Baseline Comparisons
+### 3. Run Experiments
 
 ```bash
-# Centralized (non-federated) baseline
-python -m experiments.run_baseline
+# Run HFPO v2+DE evolution
+python -u -m experiments.run_evolution --generations 3 --pop-size 8 --subset-size 32
 
-# Random search baseline
-python -m experiments.run_random_search
+# Phase 2 Run 1: CONCISE_COT_1024 zero-shot baseline (n=200/dataset)
+python -u -m experiments.run_phase2_cot_baseline
 
-# Centralized ablation study
-python -m experiments.run_centralized_ablation
+# Phase 2 Run 3: Compute-matched Random Search (20 candidates + held-out eval)
+python -u -m experiments.run_phase2_random_search --candidates 20 --subset-size 32 --batch-size 8 --max-tokens 1024 --heldout-n 200 --seed 51
 
-# Answering engine (non-evolutionary)
-python -m experiments.run_answering_engine
+# Phase 2 Run 4: Local EvoPrompt-GA baseline (no FitnessVector/DE/survivor pool)
+python -u -m experiments.run_phase2_evoprompt_ga
 ```
 
 ---
 
-## Configuration
+## Repository Structure
 
-All tunable parameters live in `configs/config.py`:
-
-### Model Selection
-```python
-DEFAULT_MODEL = "qwen"  # Options: qwen, phi-4, llama3-8b, mistral-7b, II-medical, meditron, oss
-```
-
-### Genetic Algorithm
-```python
-GA_POPULATION_SIZE = 20
-GA_GENERATIONS = 20
-GA_MUTATION_RATE = 0.35
-GA_CROSSOVER_RATE = 0.65
-GA_TOURNAMENT_SIZE = 3
-ELITE_COUNT = 2
-```
-
-### Adaptive Mutation
-```python
-USE_ADAPTIVE_MUTATION = True
-MUTATION_EVOLUTION_INTERVAL = 5      # Generations between meta-mutation
-MUTATION_TOURNAMENT_SIZE = 3
-MUTATION_ELITE_COUNT = 2
-MIN_CHILDREN_FOR_RANKING = 10
-TOP_CHILDREN_TO_KEEP = 5
-```
-
-### Evaluation
-```python
-EVALUATION_SUBSET_SIZE = 100         # Samples per hospital per prompt
-RANDOM_SEED = 51
-```
-
-### Generation Parameters
-```python
-MAX_NEW_TOKENS = 256
-TEMPERATURE = 0.2
+```text
+HFPO/
+├── configs/config.py                  # Unified experiment, model, CoT & privacy config
+├── src/
+│   ├── core/                          # PromptCandidate, Population, FitnessVector, EvaluationCache, LineageTracker
+│   ├── data/                          # MedQA, PubMedQA, MedMCQA loaders
+│   ├── evaluation/                    # Left-padded batched scorer & strict CoT parser
+│   ├── evolution/                     # EvolutionEngine, DE crossover/mutation templates, meta-leak validator
+│   ├── federated/                     # FederatedServer, HospitalClient, Laplace DP, simulated SecAgg
+│   └── llms/                          # 4-bit NF4 model loader (with Windows triton guard)
+├── experiments/                       # Evolution, baselines, CoT pilot, EvoPrompt-GA & Random Search runners
+├── literature/                        # 14 verified peer-reviewed references, citation proofs & evidence audit
+├── paper/                             # Conference paper draft (HFPO_Paper_Draft.pdf, main.tex, references.bib, 5 figures)
+├── results/                           # Verified JSON/JSONL logs from Phase 1 & Phase 2 experiments
+├── tests/test_parser.py               # Parser unit tests (23/23 passing)
+└── to_human/                          # Presentation script & MP4 videos
 ```
 
 ---
 
-## Workflow 
+## Paper & Presentation Deliverables
 
-![workfloww ](workflow.jpeg)
-
-### Core Components (`src/`)
-
-| Module | Responsibility |
-|--------|----------------|
-| `core/` | Evolutionary data structures: `PromptCandidate`, `Population`, `FitnessVector`, `LineageTracker`, `EvaluationCache`, `MutationPromptManager` |
-| `federated/` | `FederatedServer` (coordinator), `HospitalClient` (isolated evaluator), `Aggregator` |
-| `evolution/` | `EvolutionEngine`, `PromptGenerator`, `TournamentSelector`, `Elitism`, mutation prompt evolution |
-| `evaluation/` | `Evaluator` protocol, `QwenEvaluator`, metrics, parsers |
-| `data/` | Medical dataset loaders: MedQA, PubMedQA, MedMCQA |
-| `llms/` | Model loading with 4-bit quantization |
-| `answering_engine/` | Centralized baseline (non-federated) |
-
----
-
-## Output Files
-
-```
-results/hfpo_run/
-├── best_prompts/
-│   └── best_prompt.txt           # Highest-fitness prompt discovered
-├── checkpoints/
-│   └── gen_*.pkl                 # Pickled Population for --resume
-├── snapshots/
-│   ├── gen_*.json                # Full generation state
-│   └── gen_*.csv                 # Tabular summary for analysis
-├── parent_child_diagnostics.jsonl # Fitness deltas + prediction agreement
-└── mutation_statistics.json       # Mutation operator performance tracking
-```
-
----
-
-## Example Output
-
-**Best Prompt (`best_prompt.txt`)**:
-```
-You are a board-certified physician specializing in internal medicine. 
-When answering medical licensing exam questions:
-1. Identify the clinical scenario and key findings
-2. Apply diagnostic reasoning: differential diagnosis → most likely → why
-3. Eliminate distractors using evidence-based guidelines
-4. State the final answer as a single letter (A/B/C/D/E)
-5. Provide a concise justification referencing pathophysiology
-```
-
-**Generation Snapshot (`snapshots/gen_15.csv`)**:
-```csv
-generation,prompt_id,origin,avg_fitness,min_fitness,max_fitness,text_preview
-15,abc123,mutation,0.78,0.72,0.85,"You are a board-certified..."
-15,def456,crossover,0.75,0.68,0.81,"As an experienced clinician..."
-15,ghi789,elite,0.82,0.77,0.88,"You are a medical expert..."
-```
+- **Draft Paper PDF:** [`paper/HFPO_Paper_Draft.pdf`](paper/HFPO_Paper_Draft.pdf) (9 pages, 5 figures, 5 tables, 14 verified references)
+- **LaTeX Source (Overleaf-ready):** [`paper/main.tex`](paper/main.tex) + [`paper/references.bib`](paper/references.bib)
+- **Verified Literature Audit:** [`literature/verified_references.bib`](literature/verified_references.bib), [`literature/citation_proofs.md`](literature/citation_proofs.md), [`literature/evidence_audit.md`](literature/evidence_audit.md)
+- **Research Logs:** [`research-log.md`](research-log.md), [`findings.md`](findings.md), [`HFPO_results_tracker.md`](HFPO_results_tracker.md)
+- **Presentation Script:** [`to_human/Professor_Presentation_Script.md`](to_human/Professor_Presentation_Script.md)
 
 ---
 
 ## Requirements
 
-- Python 3.10+
-- PyTorch with CUDA
-- `bitsandbytes` (4-bit quantization)
-- `transformers`, `accelerate`, `peft`
-- `datasets` (Hugging Face) for MedQA, PubMedQA, MedMCQA
-- Standard scientific stack: `numpy`, `pandas`, `scipy`
-
-```bash
-pip install -r requirements.txt
-```
-
----
-
-## Experiment Tracking
-
-| Script | Purpose | Output Location |
-|--------|---------|-----------------|
-| `run_evolution.py` | Main HFPO run | `results/hfpo_run/` |
-| `run_baseline.py` | Centralized GA baseline | `results/centralized_baseline/` |
-| `run_random_search.py` | Random search baseline | `results/random_search/` |
-| `run_centralized_ablation.py` | Federated vs centralized | `results/centralized_ablation/` |
-| `run_answering_engine.py` | Non-evolutionary QA | `results/answering_engine/` |
-
----
-
-## Citation
-
-```bibtex
-@misc{fedgaprompt2024,
-  title={FedGAPrompt: Federated Genetic Algorithm for Prompt Optimization},
-  author={...},
-  year={2024},
-  note={Heterogeneous Federated Prompt Optimization for Medical LLMs}
-}
-```
-
----
-
-## License
-
-MIT License — see `LICENSE` for details.
-
----
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit changes (`git commit -m 'Add amazing feature'`)
-4. Push to branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
----
-
-## Acknowledgments
-
-- Hugging Face for model hub and `datasets` library
-- bitsandbytes for 4-bit quantization
-- Medical QA dataset creators: MedQA, PubMedQA, MedMCQA teams
-- Qwen, Phi, Llama, Mistral, Meditron model authors
+- Python 3.10+ (tested on Python 3.14.2 on Windows)
+- NVIDIA GPU with CUDA (tested on RTX 5060 Ti 16 GB VRAM)
+- See clean cross-platform [`requirements.txt`](requirements.txt)

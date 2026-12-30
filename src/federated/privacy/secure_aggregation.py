@@ -34,10 +34,11 @@ class SecureAggregationMechanism(PrivacyMechanism):
     Each hospital-side instance adds a per-round net mask (obtained
     from the shared :class:`SecureAggregationCoordinator`) to its
     local score before transmitting the record to the server.  The
-    server-side :meth:`unmask` method recovers the true *per-hospital*
-    scores by summing all masked values per prompt and distributing
-    the result equally, since the sum of net masks across all
-    hospitals is exactly zero.
+    server-side :meth:`unmask` method recovers the true aggregate mean
+    score by summing all masked values per prompt and dividing by the
+    number of hospitals, since the sum of net masks across all
+    hospitals is exactly zero. Individual hospital scores are never
+    recovered.
 
     Attributes:
         _coordinator: Shared coordinator that generates pairwise masks.
@@ -141,12 +142,17 @@ class SecureAggregationMechanism(PrivacyMechanism):
             # zero error into the final result.
             transit_score = max(0.0, min(1.0, true_masked_value))
 
+            sanitized_metadata = {
+                k: v
+                for k, v in record.metadata.items()
+                if k not in ("predictions", "dp_original_score")
+            }
             masked_record = replace(
                 record,
                 score=transit_score,
                 num_correct=int(round(transit_score * record.num_total)),
                 metadata={
-                    **record.metadata,
+                    **sanitized_metadata,
                     "secure_agg_masked_value": true_masked_value,
                     "secure_agg_masked": True,
                 },

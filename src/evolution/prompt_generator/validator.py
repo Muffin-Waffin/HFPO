@@ -26,6 +26,10 @@ class PromptValidator:
     """
 
     __slots__ = ()
+
+    MIN_CHARS: int = 20
+    MAX_CHARS: int = 4000
+    MIN_WORDS: int = 3
     def __call__(
         self,
         prompt_text: str,
@@ -82,6 +86,7 @@ class PromptValidator:
         self._validate_parent_difference(prompt_text, request)
         self._validate_duplicate(prompt_text, request)
         self._validate_word_count(prompt_text)
+        self._validate_no_meta_leak(prompt_text)
 
     def _validate_not_empty(self, prompt_text: str) -> None:
         """Validates that the prompt is not empty or whitespace-only.
@@ -105,17 +110,17 @@ class PromptValidator:
             prompt_text: The cleaned prompt text to validate.
 
         Raises:
-            ValueError: If prompt_text is shorter than 20 characters
-                or longer than 4000 characters.
+            ValueError: If prompt_text is shorter than MIN_CHARS
+                or longer than MAX_CHARS characters.
         """
-        if len(prompt_text) < 20:
+        if len(prompt_text) < self.MIN_CHARS:
             raise ValueError(
-                "Prompt length must be at least 20 characters, got "
+                f"Prompt length must be at least {self.MIN_CHARS} characters, got "
                 f"{len(prompt_text)}."
             )
-        if len(prompt_text) > 4000:
+        if len(prompt_text) > self.MAX_CHARS:
             raise ValueError(
-                "Prompt length must not exceed 4000 characters, got "
+                f"Prompt length must not exceed {self.MAX_CHARS} characters, got "
                 f"{len(prompt_text)}."
             )
 
@@ -166,6 +171,27 @@ class PromptValidator:
                 "existing_prompt_texts."
             )
 
+    _FORBIDDEN_META_TERMS = (
+        "parent a",
+        "parent b",
+        "weaker objective",
+        "stronger objective",
+        "medqa",
+        "pubmedqa",
+        "medmcqa",
+        "differential evolution",
+        "fitnessvector",
+    )
+
+    def _validate_no_meta_leak(self, prompt_text: str) -> None:
+        """Reject prompts that accidentally leak optimizer meta-labels or dataset names."""
+        lower = prompt_text.lower()
+        for term in self._FORBIDDEN_META_TERMS:
+            if term in lower:
+                raise ValueError(
+                    f"Prompt must not leak optimizer meta-term or dataset name: {term!r}."
+                )
+
     def _validate_word_count(self, prompt_text: str) -> None:
         """Validates that the prompt contains a minimum number of
         words.
@@ -174,11 +200,11 @@ class PromptValidator:
             prompt_text: The cleaned prompt text to validate.
 
         Raises:
-            ValueError: If prompt_text contains fewer than 3 words,
+            ValueError: If prompt_text contains fewer than MIN_WORDS words,
                 where words are determined by splitting on whitespace.
         """
         word_count = len(prompt_text.split())
-        if word_count < 3:
+        if word_count < self.MIN_WORDS:
             raise ValueError(
-                f"Prompt must contain at least 3 words, got {word_count}."
+                f"Prompt must contain at least {self.MIN_WORDS} words, got {word_count}."
             )

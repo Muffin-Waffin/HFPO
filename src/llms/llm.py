@@ -32,12 +32,17 @@ def load_llm(model_key: str = None):
             bnb_4bit_use_double_quant=config["use_double_quant"],
         )
 
+    extra_kwargs = {}
+    if not torch.cuda.is_available() or __import__("importlib").util.find_spec("triton") is None:
+        extra_kwargs["use_kernels"] = False
+
     try:
         model = AutoModelForCausalLM.from_pretrained(
             config["model_name"],
             quantization_config=quant_config,
             device_map=config["device_map"],
-            torch_dtype=getattr(torch, config["dtype"]),
+            dtype=getattr(torch, config["dtype"]),
+            **extra_kwargs,
         )
     except ValueError as e:
         if "quantization config" in str(e) and quant_config is not None:
@@ -45,8 +50,9 @@ def load_llm(model_key: str = None):
             model = AutoModelForCausalLM.from_pretrained(
                 config["model_name"],
                 device_map=config["device_map"],
-                torch_dtype=getattr(torch, config["dtype"]),
+                dtype=getattr(torch, config["dtype"]),
                 offload_folder="/tmp/offload",
+                **extra_kwargs,
             )
         else:
             raise

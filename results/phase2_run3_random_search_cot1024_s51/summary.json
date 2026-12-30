@@ -1,0 +1,8 @@
+{
+  "experiment": "phase2_run3_random_search_cot1024_s51",
+  "candidates_evaluated": 20,
+  "best_fitness": 0.7396,
+  "best_prompt": "Use self-consistency as a guiding principle when answering medical questions. Explore multiple reasoning strategies and select the answer that holds true across all logical interpretations. Focus on clinical reasoning and evidence-based decision-making.",
+  "best_prompt_words": 32,
+  "total_search_elapsed_s": 8117.9
+}

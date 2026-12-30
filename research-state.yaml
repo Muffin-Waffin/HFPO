@@ -1,0 +1,66 @@
+project: HFPO (Heterogeneous Federated Prompt Optimization)
+status: phase_1_code_fixes
+target_venue: ML4H / NeurIPS-ICLR-ACL Workshop (or arXiv preprint)
+base_paper:
+  title: "EvoPrompt: Connecting LLMs with Evolutionary Algorithms Yields Powerful Prompt Optimizers"
+  venue: ICLR 2024
+  arxiv: "2309.08532v3"
+  local_pdf: "../2309.08532v3.pdf"
+  local_code: "../EvoPrompt"
+
+research_question: >
+  Can a single local 4-bit quantized LLM optimize discrete clinical QA prompts
+  across heterogeneous, isolated hospital datasets (MedQA, PubMedQA, MedMCQA)
+  under privacy constraints (Local DP / Secure Aggregation) while generalizing
+  better across institutions than single-dataset or centralized evolution?
+
+core_contributions:
+  - "Heterogeneous federated FitnessVector evaluation across distinct clinical QA distributions"
+  - "Fully local 4-bit quantized LLM acting as both task solver and evolutionary optimizer (zero external API leakage)"
+  - "Modular privacy layer (Local DP with composition accounting + pairwise-mask Secure Aggregation)"
+  - "Adaptive meta-mutation pool with lineage tracking and diversity monitoring"
+
+hypotheses:
+  - id: H1
+    statement: "HFPO outperforms zero-shot Expert, zero-shot CoT, and compute-matched Random Search on held-out clinical QA test sets."
+    status: untested_on_heldout_test
+    priority: high
+  - id: H2
+    statement: "Prompts evolved on a single hospital (e.g., MedQA) degrade on unseen hospitals (PubMedQA, MedMCQA), whereas HFPO generalizes across all three."
+    status: untested
+    priority: high
+  - id: H3
+    statement: "Local DP introduces a measurable privacy-utility tradeoff across cumulative epsilon budgets, while Secure Aggregation preserves utility with exact aggregate cancellation."
+    status: blocked_by_privacy_bugs
+    priority: high
+  - id: H4
+    statement: "Adaptive meta-mutation improves over fixed mutation / crossover-only baselines (currently contradicted by Seed 51 log where 25/26 strategies had negative avg delta)."
+    status: untested_ablation
+    priority: medium
+
+known_blockers:
+  - "HospitalClient attaches raw per-question predictions to EvaluationRecord.metadata (violates privacy claim)."
+  - "DifferentialPrivacyMechanism attaches dp_original_score (exact un-noised score) to EvaluationRecord.metadata."
+  - "No cumulative DP privacy budget (epsilon) composition tracking across prompts/generations."
+  - "config.py and run_evolution.py evaluate on DATASET_SPLIT='train' instead of dev/test separation."
+  - "run_evolution.py hardcodes DATASET_SPLIT and TOURNAMENT_RANDOM_SEED=42, ignoring config.py."
+  - "run_centralized_ablation.py uses different SEED_MUTATION_STRATEGIES than run_evolution.py."
+  - "Seed 51 run collapsed at Gen 20 (mean_fitness 0.6952 -> 0.0728; 18/20 prompts scored 0.0)."
+  - "random_search_results_subset100_cand100.csv candidate #5 evaluated on n=9 instead of n=100."
+
+current_phase:
+  step: "Phase 1 — Code Audit Fixes"
+  next_milestone: "Clean, leak-free codebase ready for held-out dev/test experiments"
+
+trajectory:
+  - experiment_id: baseline_qwen3_8b_train_n300
+    hypothesis: H1
+    metric_value: 0.6844
+    metric_name: macro_avg_accuracy_cot_train_n300
+    notes: "Expert=0.6178, CoT=0.6844 (n=300/dataset, train split)"
+  - experiment_id: hfpo_seed51_gen5_train_n100
+    hypothesis: H1
+    metric_value: 0.7300
+    baseline: 0.6844
+    delta: "+0.0456"
+    notes: "1 seed only, train split, n=100/hospital; Gen 20 crashed to 0.0728"

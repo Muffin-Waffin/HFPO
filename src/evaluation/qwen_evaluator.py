@@ -43,9 +43,16 @@ class QwenEvaluator:
         _tokenizer: The tokenizer paired with ``_model``.
     """
 
-    __slots__ = ("_model", "_tokenizer")
+    __slots__ = ("_model", "_tokenizer", "_cot", "_max_new_tokens", "_enable_thinking")
 
-    def __init__(self, model: Any, tokenizer: Any) -> None:
+    def __init__(
+        self,
+        model: Any,
+        tokenizer: Any,
+        cot: bool = False,
+        max_new_tokens: int | None = None,
+        enable_thinking: bool | None = None,
+    ) -> None:
         """Initializes the evaluator with a model and tokenizer.
 
         Args:
@@ -64,6 +71,9 @@ class QwenEvaluator:
 
         self._model = model
         self._tokenizer = tokenizer
+        self._cot = cot
+        self._max_new_tokens = max_new_tokens
+        self._enable_thinking = enable_thinking
 
     def score_sample(self, prompt_text: str, sample: Any) -> int:
         """Scores a single dataset sample against a candidate prompt.
@@ -114,6 +124,8 @@ class QwenEvaluator:
             self._tokenizer,
             prompt_text,
             sample,
+            cot=self._cot,
+            max_new_tokens=self._max_new_tokens,
         )
 
         if score not in (0, 1):
@@ -122,4 +134,31 @@ class QwenEvaluator:
             )
 
         return score, prediction, clean_response
+
+    def score_batch(
+        self,
+        prompt_text: str,
+        samples: list[Any],
+        cot: bool = False,
+        max_new_tokens: int | None = None,
+    ) -> list[tuple[int, object, str]]:
+        """Scores a batch of dataset samples using left-padded greedy generation."""
+        if not prompt_text.strip():
+            raise ValueError("prompt_text must not be empty.")
+
+        results = scorer.score_batch(
+            self._model,
+            self._tokenizer,
+            prompt_text,
+            samples,
+            cot=self._cot if not cot else cot,
+            max_new_tokens=self._max_new_tokens if max_new_tokens is None else max_new_tokens,
+            enable_thinking=self._enable_thinking,
+        )
+        for score, _prediction, _clean_response in results:
+            if score not in (0, 1):
+                raise ValueError(
+                    "scorer.score_batch() must return exactly 0 or 1 for each sample."
+                )
+        return results
     

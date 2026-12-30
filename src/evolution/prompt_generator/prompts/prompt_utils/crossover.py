@@ -34,7 +34,8 @@ Each offspring should:
 - read as though it were written independently;
 - have its own organization and wording;
 - improve clarity whenever possible;
-- avoid unnecessary complexity.
+- be substantive and well-structured (2 to 4 clear sentences, roughly 35 to 90 words) giving concrete clinical reasoning steps rather than a vague one-liner;
+- avoid unnecessary fluff or repetition.
 
 Each offspring should NOT:
 
@@ -94,10 +95,8 @@ Return exactly five candidates using this exact format:
 
 Do not output anything before Candidate 1 or after Candidate 5.
 
-The rewritten prompt must encourage concise reasoning.
+Each prompt itself should be detailed and actionable (2 to 4 sentences, 35 to 90 words), while guiding the solver toward focused, direct reasoning during inference.
 
-Do not instruct the model to repeatedly verify, reconsider,
+Do not instruct the solver to repeatedly verify, reconsider,
 iterate indefinitely, or continue reasoning until certainty.
-
-Avoid instructions that substantially increase inference length.
 """

@@ -1,0 +1,48 @@
+{
+  "experiment": "phase2_run3_random_search_cot1024_s51_heldout_n200",
+  "prompt": "Approach the question by first identifying the key clinical elements. Then, assess each option against these elements to determine which one is most consistent with standard medical knowledge and clinical observations.",
+  "batch_size": 8,
+  "datasets": {
+    "medqa": {
+      "n": 200,
+      "accuracy": 0.59,
+      "se": 0.0348,
+      "ci95": 0.0682,
+      "macro_f1": 0.6268,
+      "split": "test",
+      "unparsed": 25,
+      "finished_n": 175,
+      "finished_acc": 0.6743,
+      "elapsed_s": 1186.8
+    },
+    "pubmedqa": {
+      "n": 200,
+      "accuracy": 0.66,
+      "se": 0.0335,
+      "ci95": 0.0657,
+      "macro_f1": 0.5784,
+      "split": "train_tail_disjoint",
+      "unparsed": 0,
+      "finished_n": 200,
+      "finished_acc": 0.66,
+      "elapsed_s": 759.6
+    },
+    "medmcqa": {
+      "n": 200,
+      "accuracy": 0.58,
+      "se": 0.0349,
+      "ci95": 0.0684,
+      "macro_f1": 0.584,
+      "split": "validation",
+      "unparsed": 4,
+      "finished_n": 196,
+      "finished_acc": 0.5918,
+      "elapsed_s": 806.0
+    }
+  },
+  "macro_avg": {
+    "accuracy": 0.61,
+    "macro_f1": 0.5964,
+    "total_elapsed_s": 2752.7
+  }
+}

@@ -33,6 +33,9 @@ from pathlib import Path
 from typing import Any, List
 
 from configs import config
+from experiments.run_evolution import (
+    SEED_MUTATION_STRATEGIES as _FEDERATED_SEED_MUTATION_STRATEGIES,
+)
 from src.core.fitness_vector import FitnessVector
 from src.core.lineage_tracker import LineageTracker
 from src.core.evaluation_cache import EvaluationCache
@@ -60,25 +63,13 @@ validator = PromptValidator()
 # ---------------------------------------------------------------------------
 GA_POPULATION_SIZE = config.GA_POPULATION_SIZE          # 20
 GA_GENERATIONS_DEFAULT = 10                             # plateau observed at gen 5
-ELITE_COUNT = 2
+ELITE_COUNT = config.ELITE_COUNT
 EVALUATION_SUBSET_SIZE = config.EVALUATION_SUBSET_SIZE  # 100 per dataset
 RANDOM_SEED = config.RANDOM_SEED                        # 51
 HOSPITAL_DATASET_NAMES = ("medqa", "pubmedqa", "medmcqa")
 DATASET_SPLIT = config.DATASET_SPLIT                    # "train"
-TASK_DESCRIPTION = (
-    "Answer multiple-choice medical licensing exam questions correctly, "
-    "choosing exactly one option."
-)
-SEED_MUTATION_STRATEGIES = [
-    "Chain of Thought",
-    "Trigger Chain of Thought",
-    "Self Consistency",
-    "Tree of Thoughts",
-    "Metacognitive Prompting",
-    "Uncertainty-Based Prompting",
-    "Role-Based Prompting",
-    "Guided Prompting",
-]
+TASK_DESCRIPTION = config.TASK_DESCRIPTION
+SEED_MUTATION_STRATEGIES = [name for name, _ in _FEDERATED_SEED_MUTATION_STRATEGIES]
 
 OUTPUT_DIR = Path("results/centralized_ablation")
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)

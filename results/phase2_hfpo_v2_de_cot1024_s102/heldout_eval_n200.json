@@ -1,0 +1,48 @@
+{
+  "experiment": "phase2_run3_random_search_cot1024_s51_heldout_n200",
+  "prompt": "Explain your reasoning internally before answering.",
+  "batch_size": 8,
+  "datasets": {
+    "medqa": {
+      "n": 200,
+      "accuracy": 0.62,
+      "se": 0.0343,
+      "ci95": 0.0673,
+      "macro_f1": 0.634,
+      "split": "test",
+      "unparsed": 11,
+      "finished_n": 189,
+      "finished_acc": 0.6561,
+      "elapsed_s": 1112.7
+    },
+    "pubmedqa": {
+      "n": 200,
+      "accuracy": 0.745,
+      "se": 0.0308,
+      "ci95": 0.0604,
+      "macro_f1": 0.658,
+      "split": "train_tail_disjoint",
+      "unparsed": 0,
+      "finished_n": 200,
+      "finished_acc": 0.745,
+      "elapsed_s": 535.2
+    },
+    "medmcqa": {
+      "n": 200,
+      "accuracy": 0.51,
+      "se": 0.0353,
+      "ci95": 0.0693,
+      "macro_f1": 0.5145,
+      "split": "validation",
+      "unparsed": 4,
+      "finished_n": 196,
+      "finished_acc": 0.5204,
+      "elapsed_s": 667.4
+    }
+  },
+  "macro_avg": {
+    "accuracy": 0.625,
+    "macro_f1": 0.6022,
+    "total_elapsed_s": 2315.5
+  }
+}

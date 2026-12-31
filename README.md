@@ -19,6 +19,20 @@ All Phase 2 evaluations run locally on 4-bit NF4 `Qwen/Qwen3-4B` under the stric
 | Random Search (Run 3, 32w) | CoT-1024 | 61.50% / 64.11% | 71.00% / 62.58% | 51.50% / 51.58% | 61.33% / 59.42% | 26/600 | 2,707.1s |
 | `cot` baseline (Run 1) | CoT-1024 | 62.50% / 62.78% | 74.50% / 64.75% | 57.00% / 57.34% | 64.67% / 61.62% | 10/600 | 1,865.7s |
 | **HFPO v2+DE (Run 2, s51, 13w)** | **CoT-1024** | **68.50% / 68.06%** | **76.00% / 64.34%** | **58.50% / 58.76%** | **67.67% / 63.72%** | **1/600** | **1,482.6s** |
+| HFPO v2+DE (Run 5, s102, 6w seed) | CoT-1024 | 62.00% / 63.40% | 74.50% / **65.80%** | 51.00% / 51.45% | 62.50% / 60.22% | 15/600 | 2,315.5s |
+| HFPO v2+DE (Run 6, s203, 62w) | CoT-1024 | 63.00% / 63.15% | 73.00% / 62.05% | 56.00% / 56.68% | 64.00% / 60.63% | 8/600 | 1,742.7s |
+| **3-seed `mean ± sd` (`s51, s102, s203`)** | **CoT-1024** | **64.50±3.5 / 64.87±2.8** | **74.50±1.5 / 64.06±1.9** | **55.17±3.8 / 55.63±3.8** | **64.72±2.7 / 61.52±1.9** | **8.0±7.0** | — |
+
+### Transfer & Privacy–Utility Ablations (`WSL2 vLLM FP8`, `0/600` unparsed, `leaks=0`)
+
+| Setting | MedQA (`test`) | PubMedQA (`disjoint`) | MedMCQA (`val`) | **Macro Avg (Acc / F1)** | Cum. `ε`/hosp |
+|---|---:|---:|---:|---:|---:|
+| Single-site `medqa`-only (Run 7) | 64.00% / 63.16% | 70.00% / 59.90% | 55.50% / 55.18% | 63.17% / 59.41% | — |
+| 3-site `none` (`ε=∞`, Run 8) | 66.00% / 65.16% | 70.00% / 59.90% | 55.50% / 55.18% | 63.83% / 60.08% | `0.0` |
+| Simulated `secure_agg` (Run 8) | 66.00% / 65.16% | 70.00% / 59.90% | 55.50% / 55.18% | 63.83% / 60.08% | `0.0` |
+| Laplace DP `ε=2.0` (Run 8) | 66.00% / 65.16% | 70.00% / 59.90% | 55.50% / 55.18% | 63.83% / 60.08% | `52.0` |
+| **Laplace DP `ε=1.0` (Run 8)** | **66.50% / 65.51%** | **76.50% / 63.12%** | **61.00% / 60.58%** | **68.00% / 63.07%** | **`25.0`** |
+| Laplace DP `ε=0.5` (Run 8) | 66.50% / 65.62% | 72.50% / 60.59% | 56.00% / 55.86% | 65.00% / 60.69% | `12.0` |
 
 ### Highlights
 - **+6.67% Macro Avg Acc / +4.08% Macro F1** over local **`EvoPrompt-GA`** (29× fewer unparsed, 1.86× faster inference).
@@ -28,7 +42,7 @@ All Phase 2 evaluations run locally on 4-bit NF4 `Qwen/Qwen3-4B` under the stric
 - **Winning prompt (`f70744d0`, 13 words, 0 meta-leaks):** `"Condense your approach to highlight the most critical clinical details for each question."`
 - **Systems efficiency:** Dropping CoT-1024 batch size `16 → 8` cut Windows WDDM VRAM from `15.8 GB` to `8.2 GB` (**3.0× faster** evolution). Separately, non-CoT 8-token batching achieved a **26.88×** internal speedup (`93.75%` agreement on 16 MedQA questions).
 
-> **Note:** Phase 2 results above are single-seed (`s51`). Multi-seed runs (`mean ± std`), single-hospital transfer ablation, and the empirical DP privacy–utility curve (`ε = 0.5 / 1.0 / 2.0`) are queued next.
+> **Status:** All 8 Phase 2 experiments are complete (zero pending cells in Tables 1–5). WSL2 `vLLM 0.31.0` (`FP8`, FlashAttention-2, prefix caching) accelerated 600-question held-out evaluation by **9.7×** (`1,482.6s → 153.6s`) on the same RTX 5060 Ti.
 
 ---
 

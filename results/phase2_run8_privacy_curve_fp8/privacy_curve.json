@@ -1,0 +1,227 @@
+{
+  "none": {
+    "mode": "none",
+    "epsilon_per_query": null,
+    "cumulative_epsilon_per_hospital": 0.0,
+    "leaks": 0,
+    "best_prompt": "Use your medical knowledge.",
+    "best_prompt_words": 4,
+    "best_private_search_fit": 0.8021,
+    "elapsed_s": 1295.5,
+    "datasets": {
+      "medqa": {
+        "n": 200,
+        "accuracy": 0.66,
+        "se": 0.0335,
+        "ci95": 0.0657,
+        "macro_f1": 0.6516,
+        "split": "test",
+        "unparsed": 0
+      },
+      "pubmedqa": {
+        "n": 200,
+        "accuracy": 0.7,
+        "se": 0.0324,
+        "ci95": 0.0635,
+        "macro_f1": 0.599,
+        "split": "train_tail_disjoint",
+        "unparsed": 0
+      },
+      "medmcqa": {
+        "n": 200,
+        "accuracy": 0.555,
+        "se": 0.0351,
+        "ci95": 0.0689,
+        "macro_f1": 0.5518,
+        "split": "validation",
+        "unparsed": 0
+      }
+    },
+    "macro_avg": {
+      "accuracy": 0.6383,
+      "macro_f1": 0.6008,
+      "total_unparsed": 0,
+      "elapsed_s": 179.0
+    }
+  },
+  "secure_agg": {
+    "mode": "secure_agg",
+    "epsilon_per_query": null,
+    "cumulative_epsilon_per_hospital": 0.0,
+    "leaks": 0,
+    "best_prompt": "Use your medical knowledge.",
+    "best_prompt_words": 4,
+    "best_private_search_fit": 0.8021,
+    "elapsed_s": 928.0,
+    "datasets": {
+      "medqa": {
+        "n": 200,
+        "accuracy": 0.66,
+        "se": 0.0335,
+        "ci95": 0.0657,
+        "macro_f1": 0.6516,
+        "split": "test",
+        "unparsed": 0
+      },
+      "pubmedqa": {
+        "n": 200,
+        "accuracy": 0.7,
+        "se": 0.0324,
+        "ci95": 0.0635,
+        "macro_f1": 0.599,
+        "split": "train_tail_disjoint",
+        "unparsed": 0
+      },
+      "medmcqa": {
+        "n": 200,
+        "accuracy": 0.555,
+        "se": 0.0351,
+        "ci95": 0.0689,
+        "macro_f1": 0.5518,
+        "split": "validation",
+        "unparsed": 0
+      }
+    },
+    "macro_avg": {
+      "accuracy": 0.6383,
+      "macro_f1": 0.6008,
+      "total_unparsed": 0,
+      "elapsed_s": 179.0
+    }
+  },
+  "dp_eps_2.0": {
+    "mode": "dp",
+    "epsilon_per_query": 2.0,
+    "cumulative_epsilon_per_hospital": 52.0,
+    "leaks": 0,
+    "best_prompt": "Use your medical knowledge.",
+    "best_prompt_words": 4,
+    "best_private_search_fit": 0.8066,
+    "elapsed_s": 964.9,
+    "datasets": {
+      "medqa": {
+        "n": 200,
+        "accuracy": 0.66,
+        "se": 0.0335,
+        "ci95": 0.0657,
+        "macro_f1": 0.6516,
+        "split": "test",
+        "unparsed": 0
+      },
+      "pubmedqa": {
+        "n": 200,
+        "accuracy": 0.7,
+        "se": 0.0324,
+        "ci95": 0.0635,
+        "macro_f1": 0.599,
+        "split": "train_tail_disjoint",
+        "unparsed": 0
+      },
+      "medmcqa": {
+        "n": 200,
+        "accuracy": 0.555,
+        "se": 0.0351,
+        "ci95": 0.0689,
+        "macro_f1": 0.5518,
+        "split": "validation",
+        "unparsed": 0
+      }
+    },
+    "macro_avg": {
+      "accuracy": 0.6383,
+      "macro_f1": 0.6008,
+      "total_unparsed": 0,
+      "elapsed_s": 179.0
+    }
+  },
+  "dp_eps_1.0": {
+    "mode": "dp",
+    "epsilon_per_query": 1.0,
+    "cumulative_epsilon_per_hospital": 25.0,
+    "leaks": 0,
+    "best_prompt": "Analyze clinical questions by identifying key symptoms, diagnostic findings, and differential diagnoses. Evaluate each option based on clinical evidence and how well it aligns with medical guidelines. Use medical knowledge to assess the strength of each choice and select the one most consistent with the available information and best supported by evidence. Ensure clear reasoning and a single valid answer is provided.",
+    "best_prompt_words": 62,
+    "best_private_search_fit": 0.814,
+    "elapsed_s": 1047.1,
+    "datasets": {
+      "medqa": {
+        "n": 200,
+        "accuracy": 0.665,
+        "se": 0.0334,
+        "ci95": 0.0654,
+        "macro_f1": 0.6551,
+        "split": "test",
+        "unparsed": 0
+      },
+      "pubmedqa": {
+        "n": 200,
+        "accuracy": 0.765,
+        "se": 0.03,
+        "ci95": 0.0588,
+        "macro_f1": 0.6312,
+        "split": "train_tail_disjoint",
+        "unparsed": 0
+      },
+      "medmcqa": {
+        "n": 200,
+        "accuracy": 0.61,
+        "se": 0.0345,
+        "ci95": 0.0676,
+        "macro_f1": 0.6058,
+        "split": "validation",
+        "unparsed": 0
+      }
+    },
+    "macro_avg": {
+      "accuracy": 0.68,
+      "macro_f1": 0.6307,
+      "total_unparsed": 0,
+      "elapsed_s": 185.1
+    }
+  },
+  "dp_eps_0.5": {
+    "mode": "dp",
+    "epsilon_per_query": 0.5,
+    "cumulative_epsilon_per_hospital": 12.0,
+    "leaks": 0,
+    "best_prompt": "Focus on clinical reasoning and systematically eliminate incorrect options to ensure accurate answers. Analyze the question and available choices carefully, using clear, evidence-based reasoning to select the most valid option. Prioritize logical consistency and clinical relevance in every decision.",
+    "best_prompt_words": 39,
+    "best_private_search_fit": 0.9031,
+    "elapsed_s": 1070.9,
+    "datasets": {
+      "medqa": {
+        "n": 200,
+        "accuracy": 0.665,
+        "se": 0.0334,
+        "ci95": 0.0654,
+        "macro_f1": 0.6562,
+        "split": "test",
+        "unparsed": 0
+      },
+      "pubmedqa": {
+        "n": 200,
+        "accuracy": 0.725,
+        "se": 0.0316,
+        "ci95": 0.0619,
+        "macro_f1": 0.6059,
+        "split": "train_tail_disjoint",
+        "unparsed": 0
+      },
+      "medmcqa": {
+        "n": 200,
+        "accuracy": 0.56,
+        "se": 0.0351,
+        "ci95": 0.0688,
+        "macro_f1": 0.5586,
+        "split": "validation",
+        "unparsed": 0
+      }
+    },
+    "macro_avg": {
+      "accuracy": 0.65,
+      "macro_f1": 0.6069,
+      "total_unparsed": 0,
+      "elapsed_s": 225.4
+    }
+  }
+}

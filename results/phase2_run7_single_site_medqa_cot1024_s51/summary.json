@@ -1,0 +1,9 @@
+{
+  "experiment": "phase2_run7_single_site_medqa_cot1024_s51",
+  "backend": "vllm_0.31.0_fp8_eager",
+  "best_medqa_fit": 0.9062,
+  "best_prompt": "Use your medical knowledge.",
+  "best_prompt_words": 4,
+  "best_origin": "seed",
+  "total_evo_elapsed_s": 557.2
+}

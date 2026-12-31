@@ -1,0 +1,48 @@
+{
+  "experiment": "phase2_run3_random_search_cot1024_s51_heldout_n200",
+  "prompt": "Answer biomedical and clinical questions accurately by selecting exactly one valid option from the choices provided. Begin with the option that best fits the primary symptom or diagnosis, and consider the one that aligns most closely with standard clinical practice. Focus on the most relevant clinical pathway and ensure your reasoning is direct and targeted, leading to a single valid answer option.",
+  "batch_size": 8,
+  "datasets": {
+    "medqa": {
+      "n": 200,
+      "accuracy": 0.63,
+      "se": 0.0341,
+      "ci95": 0.0669,
+      "macro_f1": 0.6315,
+      "split": "test",
+      "unparsed": 5,
+      "finished_n": 195,
+      "finished_acc": 0.6462,
+      "elapsed_s": 877.7
+    },
+    "pubmedqa": {
+      "n": 200,
+      "accuracy": 0.73,
+      "se": 0.0314,
+      "ci95": 0.0615,
+      "macro_f1": 0.6205,
+      "split": "train_tail_disjoint",
+      "unparsed": 0,
+      "finished_n": 200,
+      "finished_acc": 0.73,
+      "elapsed_s": 363.7
+    },
+    "medmcqa": {
+      "n": 200,
+      "accuracy": 0.56,
+      "se": 0.0351,
+      "ci95": 0.0688,
+      "macro_f1": 0.5668,
+      "split": "validation",
+      "unparsed": 3,
+      "finished_n": 197,
+      "finished_acc": 0.5685,
+      "elapsed_s": 501.1
+    }
+  },
+  "macro_avg": {
+    "accuracy": 0.64,
+    "macro_f1": 0.6063,
+    "total_elapsed_s": 1742.7
+  }
+}

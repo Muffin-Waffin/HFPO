@@ -1,0 +1,48 @@
+{
+  "experiment": "phase2_run7_single_site_medqa_cot1024_s51_heldout_n200",
+  "backend": "vllm_0.31.0_fp8_eager",
+  "prompt": "Use your medical knowledge.",
+  "datasets": {
+    "medqa": {
+      "n": 200,
+      "accuracy": 0.64,
+      "se": 0.0339,
+      "ci95": 0.0665,
+      "macro_f1": 0.6316,
+      "split": "test",
+      "unparsed": 0,
+      "finished_n": 200,
+      "finished_acc": 0.64,
+      "elapsed_s": 80.5
+    },
+    "pubmedqa": {
+      "n": 200,
+      "accuracy": 0.7,
+      "se": 0.0324,
+      "ci95": 0.0635,
+      "macro_f1": 0.599,
+      "split": "train_tail_disjoint",
+      "unparsed": 0,
+      "finished_n": 200,
+      "finished_acc": 0.7,
+      "elapsed_s": 36.3
+    },
+    "medmcqa": {
+      "n": 200,
+      "accuracy": 0.555,
+      "se": 0.0351,
+      "ci95": 0.0689,
+      "macro_f1": 0.5518,
+      "split": "validation",
+      "unparsed": 0,
+      "finished_n": 200,
+      "finished_acc": 0.555,
+      "elapsed_s": 35.9
+    }
+  },
+  "macro_avg": {
+    "accuracy": 0.6317,
+    "macro_f1": 0.5941,
+    "total_elapsed_s": 153.6
+  }
+}

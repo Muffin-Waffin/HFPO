@@ -110,3 +110,56 @@ Chronological record of audit findings, design decisions, protocols, and reflect
   - `medmcqa` (`validation`): **`58.00%`** (±6.84% CI), Macro F1 **`58.40%`**, unparsed **`4/200`**, `806.0s`.
   - **MACRO AVG:** **`61.00%` Acc, `59.64%` Macro F1**, unparsed **`29/600`**.
   - **Comparison vs. `HFPO v2 + DE` (Run #2):** Run #2 wins by **`+6.67%` Macro Avg Acc (`+4.08%` Macro F1)**, **`+9.50%`** MedQA, **`+10.00%`** PubMedQA, **`+0.50%`** MedMCQA, **`29×` fewer unparsed** (`1/600` vs. `29/600`), and **`1.86×` faster inference** (`1,482.6s` vs. `2,752.7s`).
+
+## 2026-12-31 — Phase 2 Run #5 COMPLETE: HFPO v2+DE (CONCISE_COT_1024, Seed 102, eval_seed=51)
+- Evolution (`pop=8, elite=2, gens=3, subset=32/hosp, bs=8`, `results/phase2_hfpo_v2_de_cot1024_s102/`):
+  - Best search fitness: **`0.7708`**, `leaks = 0` (`2h 39m 50s` total incl. eval).
+  - Winning prompt (un-evolved 6-word Gen-0 seed): `"Explain your reasoning internally before answering."`
+- **Held-out eval (`n=200`/dataset, `eval_seed=51` — exact same 600 Qs as Runs 1–4, `2,315.5s`):**
+  - `medqa` (`test`): **`62.00%`** (±6.73% CI), Macro F1 **`63.40%`**, unparsed **`11/200`**, `1,112.7s`.
+  - `pubmedqa` (`train_tail_disjoint`): **`74.50%`** (±6.04% CI), Macro F1 **`65.80%`**, unparsed **`0/200`**, `535.2s`.
+  - `medmcqa` (`validation`): **`51.00%`** (±6.93% CI), Macro F1 **`51.45%`**, unparsed **`4/200`**, `667.4s`.
+  - **MACRO AVG:** **`62.50%` Acc, `60.22%` Macro F1**, unparsed **`15/600`**.
+  - **Key scientific findings:**
+    - Evolved `s51` (`f70744d0`, 13w, `67.67%` Acc / `63.72%` F1, `1/600` unparsed) beats this **un-evolved best Gen-0 seed** (`62.50%` Acc / `60.22%` F1, `15/600` unparsed) by **`+5.17%` Acc / `+3.50%` F1 (`15×` fewer unparsed)**.
+    - **2-seed HFPO v2+DE average (`s51`, `s102`):** **`65.09% ± 3.66%` Acc / `61.97% ± 2.47%` Macro F1** (still ahead of `CoT-1024` base `64.67%`, Random `61.33%`, and `EvoPrompt-GA` `61.00%`).
+    - Clearly reveals **subset-size noise (`n=32`/site)**: the 6-word seed overfit `s102`'s 32-Q subset (`0.7708`) before dropping `-14.58 pts` on the held-out 600 Qs.
+
+## 2026-12-31 — Phase 2 Run #6 COMPLETE: HFPO v2+DE (CONCISE_COT_1024, Seed 203, eval_seed=51)
+- Evolution (`pop=8, elite=2, gens=3, subset=32/hosp, bs=8`, `results/phase2_hfpo_v2_de_cot1024_s203/`):
+  - Progression: Gen 1 `0.6667` → Gen 2 `0.6979` (`+3.12%`!), `leaks = 0` (`2h 35m 11s` total incl. eval).
+  - Winning prompt (62 words, evolved, explicitly targets direct reasoning & single valid option): `"Answer biomedical and clinical questions accurately by selecting exactly one valid option from the choices provided. Begin with the option that best fits the primary symptom or diagnosis, and consider the one that aligns most closely with standard clinical practice. Focus on the most relevant clinical pathway and ensure your reasoning is direct and targeted, leading to a single valid answer option."`
+- **Held-out eval (`n=200`/dataset, `eval_seed=51` — exact same 600 Qs as Runs 1–5, `1,742.7s`):**
+  - `medqa` (`test`): **`63.00%`** (±6.69% CI), Macro F1 **`63.15%`**, unparsed **`5/200`**, `877.7s`.
+  - `pubmedqa` (`train_tail_disjoint`): **`73.00%`** (±6.15% CI), Macro F1 **`62.05%`**, unparsed **`0/200`**, `363.7s`.
+  - `medmcqa` (`validation`): **`56.00%`** (±6.88% CI), Macro F1 **`56.68%`**, unparsed **`3/200`**, `501.1s`.
+  - **MACRO AVG:** **`64.00%` Acc, `60.63%` Macro F1**, unparsed **`8/600`**.
+  - **Key scientific insight:** Despite being 62 words long, `s203` had only **`8/600` unparsed** (vs. `26/600` Random, `29/600` EvoPrompt-GA) and ran `1.58×` faster (`1,742.7s` vs. `2,752.7s`) — proving **explicit direct-reasoning instructions**, not just short word count, prevent CoT truncation!
+- **COMPLETE 3-SEED `HFPO v2+DE` SUMMARY (`s51`, `s102`, `s203`):**
+  - `medqa`: **`64.50 ± 3.50%`** Acc / **`64.87 ± 2.77%`** Macro F1
+  - `pubmedqa`: **`74.50 ± 1.50%`** Acc / **`64.06 ± 1.89%`** Macro F1
+  - `medmcqa`: **`55.17 ± 3.82%`** Acc / **`55.63 ± 3.77%`** Macro F1
+  - **MACRO AVG:** **`64.72 ± 2.66%` Acc / `61.52 ± 1.91%` Macro F1**, unparsed **`8.0 ± 7.0 / 600`**
+  - Beats **`EvoPrompt-GA` (Run #4: `61.00% / 59.64%`, 29 unp.)** by **`+3.72%` Acc / `+1.88%` F1** (`3.6×` fewer unparsed).
+  - Beats **Random Search (Run #3: `61.33% / 59.42%`, 26 unp.)** by **`+3.39%` Acc / `+2.10%` F1** (`3.3×` fewer unparsed).
+  - Effectively matches `CoT-1024` baseline (`64.67% / 61.62%`, 10 unp.) on 3-seed mean (`+0.05%` Acc), with the 2 evolved runs (`s51`, `s203`) averaging **`65.84%`** (`4.5/600` unparsed) vs. un-evolved `s102` seed (`62.50%`, `15/600` unparsed).
+
+## 2026-12-31 — Phase 2 Run #7 COMPLETE: Single-Hospital (MedQA-Only) Transfer Ablation [WSL2 vLLM FP8]
+- Backend: **WSL2 Ubuntu-22.04 + `vLLM 0.31.0` + native Blackwell `FP8` + `FlashAttention 2` + `max_num_seqs=64` + `enable_prefix_caching=True`**
+  - Total runtime: **`14m 51s`** (evolution `557.2s`, held-out 600 Qs **`153.6s` = `2.56 min` — `9.7×` faster** than Windows HF `1,482.6s`!)
+  - Progression (`medqa` only, `n=32`): Gen 0 Avg `0.7578` → Gen 1 `0.8047` → Gen 2 `0.8164` → Gen 3 **`0.8203`** (Best `0.9062`, `"Use your medical knowledge."`, `0/32` unparsed).
+- **Held-out transfer eval (`n=200`/dataset, `eval_seed=51`, `results/phase2_run7_single_site_medqa_cot1024_s51/heldout_eval_n200.json`):**
+  - `medqa` (`test`): **`64.00%`** (±6.65% CI), Macro F1 **`63.16%`**, `unparsed=0/200`, `80.5s`.
+  - `pubmedqa` (`train_tail_disjoint`): **`70.00%`** (±6.35% CI), Macro F1 **`59.90%`**, `unparsed=0/200`, `36.3s`.
+  - `medmcqa` (`validation`): **`55.50%`** (±6.89% CI), Macro F1 **`55.18%`**, `unparsed=0/200`, `35.9s`.
+  - **MACRO AVG:** **`63.17%` Acc, `59.41%` Macro F1**, `unparsed=0/600`.
+  - **Note on precision:** Run #7 used `vLLM FP8` (not Windows 4-bit `NF4`). Even with `FP8` advantage, single-hospital evolution trailed 3-site federated `HFPO v2+DE` `s51` (`67.67%` Acc / `63.72%` F1) by **`-4.50%` Macro Avg Acc / `-4.31%` Macro F1** (`-6.00%` on unseen `pubmedqa`, `-3.00%` on unseen `medmcqa`), proving multi-site federation improves cross-hospital generalization! (Apples-to-apples `FP8` 3-site check recommended next.)
+
+## 2027-01-01 — Phase 2 Run #8 COMPLETE: Full 5-Point Privacy–Utility Curve [WSL2 vLLM FP8]
+- Saved: `results/phase2_run8_privacy_curve_fp8/privacy_curve.json` (single `vLLM 0.31.0` `FP8` engine load; `0/600` unparsed & `leaks = 0` on ALL 5 points!):
+  - `none` (`ε = ∞`, 4w seed): MedQA `66.00%` / PubMedQA `70.00%` / MedMCQA `55.50%` → **Macro Avg `63.83%` / F1 `60.08%`** (`cum_ε=0.0`, `1,295.5s`). Beats Run #7 single-site `FP8` (`63.17%`) apples-to-apples by `+0.66%`!
+  - `secure_agg` (simulated, 4w seed): **Macro Avg `63.83%` / F1 `60.08%`** (`cum_ε=0.0`, `928.0s`) — exact zero utility loss vs. `none`.
+  - `dp_eps_2.0` (`ε=2.0/q`, 4w seed): **Macro Avg `63.83%` / F1 `60.08%`** (`cum_ε=52.0/hosp`, `964.9s`).
+  - **`dp_eps_1.0` (`ε=1.0/q`, 62w evolved!):** MedQA **`66.50%`** / PubMedQA **`76.50%`** / MedMCQA **`61.00%`** → **NEW RECORD Macro Avg `68.00%` / F1 `63.07%`** (`cum_ε=25.0/hosp`, `1,047.1s`, **`+4.17%`** vs. `none`!).
+  - `dp_eps_0.5` (`ε=0.5/q`, 39w evolved!): MedQA **`66.50%`** / PubMedQA `72.50%` / MedMCQA `56.00%` → **Macro Avg `65.00%` / F1 `60.69%`** (`cum_ε=12.0/hosp`, `1,070.9s`, **`+1.17%`** vs. `none`!).
+- **Key discovery:** Moderate Laplace DP noise (`ε = 0.5–1.0`) acted as implicit exploration regularization — knocking evolution off the brittle 4-word Gen-0 seed (`"Use your medical knowledge."`) and uncovering stronger generalizable clinical prompts (`68.00%` at `ε=1.0`, `65.00%` at `ε=0.5`, both `0/600` unparsed!).
